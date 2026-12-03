@@ -1,0 +1,56 @@
+﻿A,B,mesafe_mm,fark_A_eksi_B,GA_alt,GA_ust,p_bootstrap,anlamli_0.05
+CNN kaydırmalı,CNN merkez,0,0.012,-0.01,0.031,0.248,False
+CNN kaydırmalı,CNN merkez,3,0.017,-0.005,0.037,0.138,False
+CNN kaydırmalı,CNN merkez,6,0.021,-0.001,0.042,0.056,False
+CNN kaydırmalı,CNN merkez,9,0.025,0.002,0.047,0.034,True
+CNN kaydırmalı,CNN merkez,12,0.037,0.013,0.059,0.006,True
+CNN kaydırmalı,CNN standart artırma,0,0.014,-0.011,0.038,0.274,False
+CNN kaydırmalı,CNN standart artırma,3,0.017,-0.008,0.042,0.186,False
+CNN kaydırmalı,CNN standart artırma,6,0.016,-0.007,0.039,0.172,False
+CNN kaydırmalı,CNN standart artırma,9,0.014,-0.008,0.037,0.232,False
+CNN kaydırmalı,CNN standart artırma,12,0.017,-0.009,0.043,0.2,False
+CNN kayd.+tutarlılık,CNN kaydırmalı,0,-0.001,-0.02,0.018,0.9,False
+CNN kayd.+tutarlılık,CNN kaydırmalı,3,-0.005,-0.025,0.014,0.614,False
+CNN kayd.+tutarlılık,CNN kaydırmalı,6,-0.011,-0.029,0.008,0.288,False
+CNN kayd.+tutarlılık,CNN kaydırmalı,9,-0.013,-0.033,0.007,0.21,False
+CNN kayd.+tutarlılık,CNN kaydırmalı,12,-0.012,-0.031,0.007,0.216,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN kayd.+tutarlılık,0,0.001,-0.002,0.005,0.564,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN kayd.+tutarlılık,3,0.0,-0.002,0.003,0.9,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN kayd.+tutarlılık,6,0.002,-0.001,0.005,0.182,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN kayd.+tutarlılık,9,-0.001,-0.003,0.002,0.76,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN kayd.+tutarlılık,12,-0.001,-0.004,0.002,0.386,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN merkez,0,0.012,-0.013,0.036,0.358,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN merkez,3,0.011,-0.014,0.037,0.356,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN merkez,6,0.012,-0.014,0.038,0.352,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN merkez,9,0.012,-0.014,0.037,0.354,False
+CNN önerilen (kayd.+tutarlılık+TTA),CNN merkez,12,0.023,-0.003,0.049,0.082,False
+CNN merkez + TTA,CNN merkez,0,0.004,-0.0,0.008,0.07,False
+CNN merkez + TTA,CNN merkez,3,0.002,-0.001,0.006,0.172,False
+CNN merkez + TTA,CNN merkez,6,0.003,-0.0,0.007,0.066,False
+CNN merkez + TTA,CNN merkez,9,0.0,-0.003,0.003,0.976,False
+CNN merkez + TTA,CNN merkez,12,0.001,-0.002,0.004,0.578,False
+Radyomik RF kaydırmalı,Radyomik RF merkez,0,0.02,-0.007,0.045,0.13,False
+Radyomik RF kaydırmalı,Radyomik RF merkez,3,0.028,0.007,0.049,0.004,True
+Radyomik RF kaydırmalı,Radyomik RF merkez,6,0.024,0.003,0.044,0.022,True
+Radyomik RF kaydırmalı,Radyomik RF merkez,9,0.04,0.014,0.065,0.002,True
+Radyomik RF kaydırmalı,Radyomik RF merkez,12,0.039,0.014,0.065,0.001,True
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),Hibrit taban,0,0.022,0.005,0.039,0.018,True
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),Hibrit taban,3,0.03,0.011,0.048,0.002,True
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),Hibrit taban,6,0.03,0.011,0.05,0.001,True
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),Hibrit taban,9,0.036,0.014,0.059,0.001,True
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),Hibrit taban,12,0.044,0.024,0.064,0.001,True
+Hibrit önerilen,Hibrit taban,0,0.021,0.001,0.04,0.034,True
+Hibrit önerilen,Hibrit taban,3,0.029,0.008,0.049,0.008,True
+Hibrit önerilen,Hibrit taban,6,0.028,0.006,0.051,0.006,True
+Hibrit önerilen,Hibrit taban,9,0.029,0.003,0.053,0.022,True
+Hibrit önerilen,Hibrit taban,12,0.033,0.011,0.058,0.008,True
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),CNN kaydırmalı,0,0.067,0.04,0.096,0.001,True
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),CNN kaydırmalı,3,0.072,0.049,0.096,0.001,True
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),CNN kaydırmalı,6,0.047,0.024,0.072,0.001,True
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),CNN kaydırmalı,9,0.015,-0.004,0.036,0.142,False
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),CNN kaydırmalı,12,-0.002,-0.022,0.018,0.814,False
+Radyomik RF merkez,CNN merkez,0,0.037,-0.025,0.092,0.226,False
+Radyomik RF merkez,CNN merkez,3,0.043,-0.012,0.095,0.116,False
+Radyomik RF merkez,CNN merkez,6,0.006,-0.046,0.059,0.776,False
+Radyomik RF merkez,CNN merkez,9,-0.075,-0.12,-0.031,0.006,True
+Radyomik RF merkez,CNN merkez,12,-0.088,-0.134,-0.043,0.001,True

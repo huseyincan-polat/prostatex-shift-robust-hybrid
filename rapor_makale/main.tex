@@ -1,0 +1,299 @@
+% =====================================================================
+%  Overleaf: New Project -> Upload Project -> rapor_makale.zip   (Compiler: pdfLaTeX)
+%  Two-column layout (title and abstracts span the full page width).
+%  Structure follows the "novel hybrid model" article format
+%  (Introduction / Material and Method / Results and Discussion / Conclusion).
+%  Fill in the [ ... ] placeholders (names, affiliation, e-mail).
+% =====================================================================
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{mathptmx}
+\usepackage[margin=1.8cm,columnsep=0.65cm]{geometry}
+\usepackage{graphicx,booktabs,multirow,amsmath,amssymb,xcolor,caption,subcaption,url}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\renewcommand{\arraystretch}{1.12}
+
+\title{\textbf{A Novel Shift-Robust Hybrid Model for Clinically Significant Prostate Cancer Classification under Lesion Localization Error}}
+\author{Hüseyin Can Polat (220303047), \quad Asım Seyran (220303026)\\[4pt]
+\small Department of Computer Engineering, Faculty of Engineering and Architecture,\\
+\small Istanbul Arel University, Istanbul, Türkiye}
+\date{}
+
+\begin{document}
+\twocolumn[
+\begin{@twocolumnfalse}
+\maketitle
+\vspace{-4mm}
+\begin{abstract}
+\noindent Computer-aided classification of prostate lesions on multiparametric magnetic resonance imaging (mpMRI) usually assumes that the lesion coordinate given to the model is exact. In clinical use, however, the point is placed by a radiologist or an automatic detector and is frequently off by several millimetres. This study investigates how this localization error affects radiomics-based and deep learning-based classifiers and presents a novel shift-robust hybrid modeling approach. Using the ProstateX dataset (327 patients, 504 lesions, 115 clinically significant), 28 radiomic features were extracted from T2-weighted and ADC images and processed with missing-value imputation, IQR-based outlier clipping, z-score normalization and SMOTE; five classical classifiers were tuned with nested 5-fold cross-validation and grid search, and a 2D convolutional neural network (CNN) was trained on lesion-centred patches. The proposed model trains both the CNN and the radiomics classifier on patches extracted around randomly displaced points ($\le$6 mm) and fuses their probabilities. At the exact lesion location the proposed hybrid achieved an ROC-AUC of 0.795 and an F1-score of 0.562, outperforming all individual models. Under realistic slice-aligned localization errors of 0--12 mm it was significantly better than the conventional hybrid at every distance (AUC gain +0.022 to +0.044, $p \le 0.02$, patient-level paired bootstrap, 3 repetitions). We further show that the common practice of simulating localization error with 3D random shifts introduces an interpolation artefact that exaggerates the degradation of CNNs. A decision support tool that lets the user click on a lesion and returns the hybrid probability was also developed.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Prostate cancer, Hybrid classification, Radiomics, Convolutional neural network, Robustness, Machine learning.
+
+\vspace{6pt}
+\begin{center}\textbf{Lezyon Konum Hatası Altında Klinik Anlamlı Prostat Kanseri Sınıflandırması için Yeni Bir Kaymaya Dayanıklı Hibrit Model}\end{center}
+\noindent\textbf{Öz:} Multiparametrik MR üzerinde prostat lezyonlarının bilgisayar destekli sınıflandırılmasında lezyon koordinatının kusursuz olduğu varsayılır; oysa klinik kullanımda nokta birkaç milimetre hatalı verilebilir. Bu çalışmada konum hatasının radyomik ve derin öğrenme tabanlı sınıflandırıcıları nasıl etkilediği incelenmiş ve yeni bir kaymaya dayanıklı hibrit model önerilmiştir. ProstateX veri setinde (327 hasta, 504 lezyon) T2 ve ADC görüntülerinden 28 radyomik özellik çıkarılmış; eksik veri, aykırı değer, normalizasyon ve SMOTE adımları uygulanmış, beş klasik sınıflandırıcı iç içe 5 kat çapraz doğrulama ve ızgara araması ile ayarlanmış ve bir 2B evrişimli sinir ağı eğitilmiştir. Önerilen model, CNN'i ve radyomik sınıflandırıcıyı rastgele kaydırılmış ($\le$6 mm) noktalardan alınan kesitlerle eğitip olasılıklarını birleştirir. Doğru noktada ROC-AUC 0.795 ve F1 0.562 elde edilmiş; 0--12 mm kesit hizalı konum hatalarında geleneksel hibrite göre her mesafede anlamlı üstünlük sağlanmıştır ($p \le 0.02$). Ayrıca 3B rastgele kaydırma ile yapılan değerlendirmenin ara değerleme yapaylığı nedeniyle CNN bozulmasını abarttığı gösterilmiştir.
+
+\noindent\textbf{Anahtar Kelimeler:} Prostat kanseri, Hibrit sınıflandırma, Radyomik, Evrişimli sinir ağı, Dayanıklılık, Makine öğrenmesi.
+\vspace{5mm}\hrule\vspace{5mm}
+\end{@twocolumnfalse}
+]
+
+% ---------------------------------------------------------------------
+\section{Introduction}
+Prostate cancer is one of the most frequently diagnosed cancers in men, and multiparametric MRI has become central to its detection and risk stratification. The PI-RADS guidelines describe how T2-weighted (T2W) images and diffusion-weighted imaging, summarised by the apparent diffusion coefficient (ADC) map, are used to judge whether a lesion is likely to be clinically significant~\cite{weinreb2016}. Because visual reading is subjective and time consuming, computer-aided diagnosis (CAD) systems that classify lesions automatically have been studied extensively; the ProstateX challenge in particular provided a public benchmark with expert lesion coordinates and biopsy-confirmed labels~\cite{litjens2014,armato2018}.
+
+Two families of methods dominate this field. Radiomics approaches extract hand-crafted intensity and texture descriptors from a region around the lesion and feed them to classical classifiers~\cite{lambin2012,gillies2016}, whereas deep learning approaches learn features directly from image patches with convolutional neural networks~\cite{liu2017}. Both families share an implicit assumption: the lesion coordinate supplied to the model is correct. Patches and regions of interest are centred on that point, and the reported accuracies are obtained under this ideal condition. In practice, however, the point is marked by a radiologist with a single click or produced by an automatic detector, and displacements of several millimetres are common. It is known that radiomic features are sensitive to small image perturbations~\cite{zwanenburg2019} and that CNNs can change their predictions under small translations~\cite{azulay2019}, but the effect of localization error on prostate lesion classifiers, and how to mitigate it, has received little attention.
+
+In this study, prior work on ProstateX lesion classification was assessed with respect to this gap, and the following questions were investigated: (i) how strongly do radiomics-based and CNN-based classifiers degrade when the lesion point is displaced, (ii) can the degradation be reduced without additional annotations, and (iii) are the evaluation protocols used for such robustness analyses themselves reliable? To answer these questions a complete pipeline was developed, including data preparation, five classical machine learning classifiers with a rigorous preprocessing and validation scheme, a CNN, and a novel hybrid model. The main contributions of this study are:
+\begin{itemize}\setlength\itemsep{1pt}
+  \item A systematic, statistically tested analysis of lesion localization error (0--12 mm) on radiomics and CNN classifiers, showing that radiomics is markedly more fragile (ROC-AUC $0.760 \rightarrow 0.559$ at 12 mm).
+  \item A novel \emph{shift-robust hybrid model} in which both the CNN and the radiomics classifier are trained on randomly displaced lesion patches and their probabilities are fused. It is the best model at the exact location and significantly better than the conventional hybrid at every displacement.
+  \item A methodological finding: simulating localization error with 3D random shifts introduces through-plane interpolation blur that exaggerates CNN degradation and even provides a shortcut for learning-based quality checks; a slice-aligned protocol is proposed instead.
+  \item An open, end-to-end software pipeline and an interactive decision support tool.
+\end{itemize}
+To the best of our knowledge, the joint shift-trained radiomics--CNN hybrid and the slice-aligned evaluation of localization robustness have not been investigated before on the ProstateX dataset.
+
+% ---------------------------------------------------------------------
+\section{Material and Method}
+
+\subsection{Dataset}
+The ProstateX dataset~\cite{litjens2014,armato2018,clark2013} was obtained through the NCI Imaging Data Commons~\cite{fedorov2021}. For each patient the axial T2W series and the ADC map were downloaded and converted from DICOM to NIfTI; the provided lesion coordinates were verified visually on the images. Lesions with valid coordinates and both modalities were retained, resulting in 504 lesions from 327 patients (Table~\ref{tab:data}). The label indicates whether the biopsy-confirmed lesion is clinically significant (Gleason score $\ge 7$). The dataset is imbalanced, with 22.8\% positive lesions.
+
+\begin{table}[!t]\centering\small
+\caption{Data set content (lesions used in this study).}\label{tab:data}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}\toprule
+Zone & Lesions & Significant & Not sig.\\\midrule
+Peripheral zone (PZ) & 289 & 52 & 237\\
+Transition zone (TZ) & 131 & 18 & 113\\
+Anterior stroma (AS) & 80 & 45 & 35\\
+Seminal vesicle (SV) & 4 & 0 & 4\\\midrule
+\textbf{Total} & \textbf{504} & \textbf{115 (22.8\%)} & \textbf{389}\\\bottomrule
+\end{tabular}}
+\end{table}
+
+\noindent\textbf{Patch extraction.} All images were resampled around the lesion point to a common grid of $0.5\times0.5\times3$ mm, giving $64\times64\times7$ patches (32 mm field of view, 7 slices) for T2W and ADC, stacked as a 14-channel input. To study localization error, nine click points were generated per lesion: the true centre and two random directions at each distance of 3, 6, 9 and 12 mm. Two scenarios were created: (a) \emph{3D random-direction} shifts and (b) \emph{slice-aligned} shifts in which the displacement lies in the axial plane. Scenario (b) reflects clinical reality, since a radiologist always clicks on an acquired slice.
+
+\subsection{Model background}
+\noindent\textbf{Radiomic features.} From a 6 mm sphere around the point, nine first-order statistics (mean, standard deviation, minimum, maximum, 10th/50th/90th percentiles, skewness, kurtosis) and five grey-level co-occurrence matrix (GLCM) features~\cite{haralick1973} (contrast, homogeneity, energy, correlation, dissimilarity) were computed for both T2W and ADC, giving 28 features.
+
+\noindent\textbf{Preprocessing.} All steps were placed inside a pipeline and fitted only on the training folds to prevent data leakage: (1) infinite values were set to missing and imputed with the median (6 missing values in 4 features), (2) outliers outside $[Q_1-1.5\,\mathrm{IQR},\,Q_3+1.5\,\mathrm{IQR}]$ were clipped (382 of 14\,112 cells, 2.7\%), (3) features were z-score normalized, and (4) the minority class was oversampled with SMOTE~\cite{chawla2002}.
+
+\noindent\textbf{Classical classifiers.} Logistic regression, support vector machine with RBF kernel~\cite{cortes1995}, decision tree, Gaussian naive Bayes and random forest~\cite{breiman2001} were used. Hyperparameters were selected by grid search with an inner 5-fold cross-validation maximizing ROC-AUC (Table~\ref{tab:grid}).
+
+\begin{table*}[t]\centering\small
+\caption{Grid search space and most frequently selected values across the five outer folds.}\label{tab:grid}
+\begin{tabular}{lll}\toprule
+Model & Search space & Selected (most frequent)\\\midrule
+Logistic regression & $C \in \{0.01, 0.1, 1, 10\}$ & $C=0.01$\\
+SVM (RBF) & $C \in \{0.1,1,10\}$, $\gamma \in \{\text{scale}, 0.01, 0.1\}$ & $C=1$, $\gamma=0.01$\\
+Decision tree & depth $\in\{3,5,7,\infty\}$, min.\ leaf $\in\{1,5,10\}$ & depth 3, min.\ leaf 5\\
+Naive Bayes & var.\ smoothing $\in\{10^{-9},10^{-7},10^{-5},10^{-3}\}$ & $10^{-9}$\\
+Random forest (300 trees) & depth $\in\{\infty,5,10\}$, min.\ leaf $\in\{1,5\}$ & depth 10, min.\ leaf 5\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\noindent\textbf{CNN.} A lightweight 2D CNN was used, consisting of three convolution blocks (3$\times$3 convolution, batch normalization, ReLU, max pooling; 16--32--64 filters), global average pooling, dropout (0.3) and a sigmoid output. It was trained for 30 epochs with Adam (learning rate $10^{-3}$, weight decay $10^{-4}$), a class-weighted binary cross-entropy loss, and random horizontal flipping. T2W and ADC channels were normalized with statistics computed on the training fold only.
+
+\subsection{Proposed model}
+Figure~\ref{fig:flow} illustrates the proposed workflow. The key idea is that a model which will receive imprecise points at test time should see imprecise points during training. Therefore, instead of extracting a single centred patch per lesion, the proposed model extracts patches around randomly displaced points within 6 mm of the lesion centre at every training iteration (\emph{shift-trained} CNN), and the radiomics classifier is trained on features computed from the same displaced points (\emph{shift-trained} random forest, five points per lesion). At test time the two probabilities are fused by averaging. The procedure is summarised in Algorithm~\ref{alg:proposed}.
+
+\begin{figure*}[t]\centering
+\begin{tikzpicture}[node distance=5mm and 6mm, font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, inner sep=3pt, fill=blue!4},
+  key/.style={box, fill=orange!15, very thick}, arr/.style={-{Latex[length=2mm]}, thick}]
+\node[box] (d) {ProstateX mpMRI\\(T2W + ADC)};
+\node[box, right=of d] (p) {DICOM$\rightarrow$NIfTI,\\coordinate check};
+\node[key, right=of p] (s) {Random point shift\\($\le$6 mm) per lesion};
+\node[box, above right=3mm and 8mm of s] (c) {Patch $64{\times}64{\times}7$\\$\rightarrow$ shift-trained CNN};
+\node[box, below right=3mm and 8mm of s] (r) {28 radiomic features\\$\rightarrow$ imputation, IQR clip,\\z-score, SMOTE $\rightarrow$ RF};
+\node[key, right=12mm of s, xshift=40mm] (f) {Fusion\\$p=\tfrac12(p_{\text{CNN}}+p_{\text{RF}})$};
+\node[box, right=of f] (o) {Clinically\\significant?};
+\draw[arr] (d) -- (p); \draw[arr] (p) -- (s); \draw[arr] (s) |- (c); \draw[arr] (s) |- (r);
+\draw[arr] (c) -| (f); \draw[arr] (r) -| (f); \draw[arr] (f) -- (o);
+\end{tikzpicture}
+\caption{Illustration of the proposed workflow. Highlighted blocks are the components that differ from the conventional hybrid.}\label{fig:flow}
+\end{figure*}
+
+\begin{algorithm}[!t]\small
+\caption{Shift-robust hybrid model (training and prediction)}\label{alg:proposed}
+\begin{algorithmic}[1]
+\Require Training lesions $\{(V_i, c_i, y_i)\}$ (volume, centre, label); max.\ shift $r=6$ mm; test volume $V$ and click $q$
+\For{each epoch}
+  \For{each mini-batch $B$}
+    \State For $i \in B$: draw $\delta_i$ with $\|\delta_i\| \le r$; $x_i \gets \textsc{Patch}(V_i, c_i+\delta_i)$; random flip
+    \State Update CNN on $\{(x_i, y_i)\}$ with class-weighted BCE
+  \EndFor
+\EndFor
+\State For each lesion, compute radiomic features at the centre and at 4 displaced points ($\le r$)
+\State Fit pipeline: median imputation $\rightarrow$ IQR clipping $\rightarrow$ z-score $\rightarrow$ SMOTE $\rightarrow$ random forest
+\State \textbf{Prediction:} $p \gets \frac{1}{2}\big(\textsc{CNN}(\textsc{Patch}(V,q)) + \textsc{RF}(\textsc{Features}(V,q))\big)$; \Return clinically significant if $p \ge 0.5$
+\end{algorithmic}
+\end{algorithm}
+
+Three additional variants were also evaluated as ablations: (i) a consistency loss that penalizes the squared difference between the predictions for two displaced patches of the same lesion, (ii) test-time shift averaging over a $3{\times}3$ grid of points 3 mm apart, and (iii) a location-aware stacking meta-learner that weights the two base models dynamically using a learned ``click quality'' score and model disagreement.
+
+\subsection{Model evaluation}
+Performance was assessed with patient-grouped stratified 5-fold cross-validation, so that lesions of the same patient never appeared in both training and test folds. The out-of-fold predictions were evaluated with accuracy, precision, recall (sensitivity), specificity, F1-score, ROC-AUC and the confusion matrix (threshold 0.5):
+\begin{gather}
+\text{Precision}=\frac{TP}{TP+FP},\qquad \text{Recall}=\frac{TP}{TP+FN},\\
+F_1=\frac{2\cdot\text{Precision}\cdot\text{Recall}}{\text{Precision}+\text{Recall}}.
+\end{gather}
+For the localization analysis the AUC was computed separately at each displacement distance. The shift experiments were repeated with three different random fold partitions (seeds), and differences between models were tested with a patient-level paired bootstrap (1000 resamples), reporting 95\% confidence intervals and two-sided $p$-values~\cite{efron1993}. The software was implemented in Python with scikit-learn~\cite{pedregosa2011}, imbalanced-learn~\cite{lemaitre2017}, PyTorch~\cite{paszke2019} and SimpleITK~\cite{lowekamp2013}.
+
+% ---------------------------------------------------------------------
+\section{Results and Discussion}
+
+\subsection{Classification at the exact lesion location}
+Table~\ref{tab:perf} compares all models at the true lesion centre. Among the classical classifiers, SVM achieved the highest AUC (0.742), followed by random forest (0.733) and naive Bayes (0.727); the decision tree performed worst (0.669). The baseline CNN reached an AUC of 0.728. Combining the CNN and random forest already improved the AUC to 0.768, which shows that the two feature representations are complementary. The proposed shift-robust hybrid achieved the best results in AUC (0.795), accuracy (0.750), precision (0.468) and F1-score (0.562), while keeping a high recall of 0.704. Notably, training on displaced patches did not cost accuracy at the exact location; it acted as a beneficial regularizer. The ROC curves and confusion matrices are given in Figures~\ref{fig:roc} and~\ref{fig:cm}.
+
+\begin{table*}[t]\centering\small
+\caption{Comparative performance analysis at the exact lesion location (out-of-fold, threshold 0.5; 95\% CI of AUC by patient-level bootstrap).}\label{tab:perf}
+\begin{tabular}{lcccccc}\toprule
+Model & Accuracy & Precision & Recall & F1 & ROC-AUC & AUC 95\% CI\\\midrule
+Logistic regression & 0.673 & 0.375 & 0.652 & 0.476 & 0.708 & [0.654, 0.757]\\
+SVM (RBF) & 0.714 & 0.418 & 0.643 & 0.507 & 0.742 & [0.689, 0.795]\\
+Decision tree & 0.673 & 0.372 & 0.635 & 0.469 & 0.669 & [0.606, 0.729]\\
+Naive Bayes & 0.659 & 0.360 & 0.635 & 0.459 & 0.727 & [0.674, 0.776]\\
+Random forest & 0.748 & 0.455 & 0.530 & 0.490 & 0.733 & [0.683, 0.783]\\
+CNN (baseline) & 0.692 & 0.392 & 0.635 & 0.485 & 0.728 & [0.677, 0.774]\\
+Hybrid (baseline CNN + RF) & 0.732 & 0.432 & 0.557 & 0.487 & 0.768 & [0.724, 0.815]\\
+\textbf{Proposed shift-robust hybrid} & \textbf{0.750} & \textbf{0.468} & 0.704 & \textbf{0.562} & \textbf{0.795} & [0.749, 0.838]\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{figures/fig_roc.png}
+\caption{ROC curves of all models at the exact lesion location.}\label{fig:roc}
+\end{figure}
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_confusion.png}
+\caption{Confusion matrix results (threshold 0.5).}\label{fig:cm}
+\end{figure*}
+
+\subsection{Robustness to localization error}
+Table~\ref{tab:shift} and Figure~\ref{fig:shift} report the AUC under slice-aligned localization errors. Radiomics, which summarises a fixed 6 mm sphere around the point, was the most fragile representation: its AUC fell from 0.760 to 0.559 at 12 mm, close to chance level, because the sphere increasingly misses the lesion. The CNN, whose 32 mm field of view still contains the lesion after moderate shifts, degraded more gracefully (0.723 $\rightarrow$ 0.647). At 9 and 12 mm the CNN was significantly better than radiomics (difference $-0.075$ and $-0.088$ for RF minus CNN, $p < 0.01$).
+
+Shift-training improved both representations. The shift-trained random forest gained +0.024, +0.040 and +0.039 AUC at 6, 9 and 12 mm, and the shift-trained CNN gained +0.025 and +0.037 at 9 and 12 mm (all $p < 0.05$). Standard augmentation (rotation, flipping, noise) did not provide this benefit, confirming that the gain comes from exposure to displaced points and not from generic augmentation. The proposed hybrid was the best model at every distance and significantly outperformed the conventional hybrid throughout (Table~\ref{tab:test}).
+
+\begin{table*}[t]\centering\small
+\caption{Performance analysis under slice-aligned localization error (ROC-AUC, mean of 3 repetitions $\times$ 5 folds).}\label{tab:shift}
+\begin{tabular}{lccccc}\toprule
+Model & 0 mm & 3 mm & 6 mm & 9 mm & 12 mm\\\midrule
+CNN (center-trained) & 0.723 & 0.717 & 0.695 & 0.699 & 0.647\\
+CNN (standard augmentation) & 0.721 & 0.717 & 0.700 & 0.710 & 0.666\\
+CNN (shift-trained) & 0.734 & 0.734 & 0.716 & 0.724 & 0.683\\
+Radiomics RF (center-trained) & 0.760 & 0.760 & 0.701 & 0.624 & 0.559\\
+Radiomics RF (shift-trained) & 0.779 & 0.788 & 0.725 & 0.664 & 0.597\\
+Hybrid (baseline) & 0.780 & 0.776 & 0.732 & 0.703 & 0.637\\
+\textbf{Proposed shift-robust hybrid} & \textbf{0.801} & \textbf{0.806} & \textbf{0.763} & \textbf{0.740} & 0.681\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{figures/fig_shift.png}
+\caption{ROC-AUC as a function of slice-aligned localization error.}\label{fig:shift}
+\end{figure}
+
+\begin{table*}[t]\centering\small
+\caption{Patient-level paired bootstrap tests (difference in AUC, 95\% CI; slice-aligned scenario, 3 repetitions). $^{*}p<0.05$.}\label{tab:test}
+\begin{tabular}{lcccc}\toprule
+Comparison & 0 mm & 6 mm & 9 mm & 12 mm\\\midrule
+Proposed hybrid -- baseline hybrid & $+0.022^{*}$ & $+0.030^{*}$ & $+0.036^{*}$ & $+0.044^{*}$\\
+ & [0.005, 0.039] & [0.011, 0.050] & [0.014, 0.059] & [0.024, 0.064]\\
+RF shift-trained -- RF center-trained & $+0.020$ & $+0.024^{*}$ & $+0.040^{*}$ & $+0.039^{*}$\\
+CNN shift-trained -- CNN center-trained & $+0.012$ & $+0.021$ & $+0.025^{*}$ & $+0.037^{*}$\\
+CNN shift-trained -- CNN standard augm. & $+0.014$ & $+0.016$ & $+0.014$ & $+0.017$\\
+RF center-trained -- CNN center-trained & $+0.037$ & $+0.006$ & $-0.075^{*}$ & $-0.088^{*}$\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Ablation study}
+Table~\ref{tab:ablation} summarises the additional components that were evaluated. Adding a consistency loss to shift-training did not improve the CNN (differences between $-0.013$ and $-0.001$, not significant), and test-time averaging over a 3 mm grid changed the AUC by less than 0.005. A location-aware stacking meta-learner, intended to rely more on the CNN when the click appears unreliable, performed significantly worse than simple averaging ($\approx -0.015$ AUC at every distance, $p<0.01$); the learned click-quality signal was too weak to guide the weighting, and simple averaging is known to be a strong combination rule~\cite{claeskens2016}. These negative results support the simpler design of the proposed model.
+
+\begin{table}[!t]\centering\small
+\caption{Ablation results (slice-aligned, ROC-AUC at 0 / 9 / 12 mm).}\label{tab:ablation}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}\toprule
+Variant & 0 mm & 9 mm & 12 mm\\\midrule
+CNN shift-trained & 0.734 & 0.724 & 0.683\\
+\quad + consistency loss & 0.733 & 0.712 & 0.671\\
+\quad + test-time shift averaging & 0.737 & 0.723 & 0.684\\
+Proposed hybrid (averaging) & \textbf{0.801} & \textbf{0.740} & \textbf{0.681}\\
+\quad classical stacking (logistic regression) & 0.796 & 0.728 & 0.668\\
+\quad location-aware stacking & 0.786 & 0.726 & 0.666\\\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Methodological finding: 3D shifts exaggerate CNN degradation}
+Figure~\ref{fig:scenario} contrasts the two simulation protocols. With 3D random shifts, the CNN appeared to degrade substantially (0.723 $\rightarrow$ 0.647 at 9 mm), whereas under realistic slice-aligned shifts the same model kept an AUC of 0.699 at 9 mm. The reason is that a 3D displacement moves the sampling grid between the acquired slices (slice thickness $\approx$3--3.6 mm), so the resampled patch is blurred by through-plane interpolation; the CNN reacts to this blur rather than to the displacement itself. The same artefact was exploited by a learning-based ``click quality'' detector trained to distinguish centred from displaced patches: it reached an AUC of 0.78 with 3D shifts but could not detect purely in-plane displacements (AUC $\approx$0.51); when retrained on slice-aligned data its genuine detection ability was only 0.63 for $\ge$9 mm errors. Robustness studies that simulate localization error in 3D should therefore include a slice-aligned control.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_scenario.png}
+\caption{Effect of the simulation protocol: (a) 3D random-direction shifts, (b) slice-aligned shifts.}\label{fig:scenario}
+\end{figure*}
+
+\subsection{Decision support tool}
+The final models were trained on all data and integrated into an interactive tool. The user selects a slice and clicks on a lesion; the tool resamples T2W and ADC patches around the click, reports the CNN, radiomics and hybrid probabilities, and displays a $3{\times}3$ probability map of the surrounding 3 mm neighbourhood (Figure~\ref{fig:tool}). In the example, the hybrid probability remains above the decision threshold even when the click is moved 9 mm away from the lesion centre.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.78\textwidth]{figures/fig_tool.png}
+\caption{Output of the decision support tool for a clinically significant lesion (ProstateX-0015) at the correct click (top) and with a 9 mm in-plane click error (bottom).}\label{fig:tool}
+\end{figure*}
+
+\subsection{Comparison with previous studies}
+Table~\ref{tab:lit} positions this work among previous ProstateX studies. Direct comparison of AUC values is limited because the challenge results were obtained on the hidden challenge test set, whereas this study reports cross-validated results on the labelled training cases. The performance of the proposed hybrid is in the range reported for the challenge, and, unlike previous work, this study explicitly quantifies and improves robustness to localization error.
+
+\begin{table*}[t]\centering\small
+\caption{Compilation and comparison with previous ProstateX studies.}\label{tab:lit}
+\begin{tabular}{p{3.0cm}p{4.6cm}p{2.6cm}p{3.6cm}}\toprule
+Study & Method & Evaluation & Result\\\midrule
+Armato et al.~\cite{armato2018} & Challenge overview, 71 methods from 32 groups & Challenge test set (208 lesions) & Top four methods statistically indistinguishable\\
+Liu et al.~\cite{liu2017} & XmasNet (VGG-like 3D mpMRI CNN) & Challenge test set & AUC 0.84 (2nd place)\\
+\textbf{This study} & Shift-robust radiomics--CNN hybrid & Patient-grouped 5-fold CV, 0--12 mm shifts & AUC 0.795 (0 mm), 0.740 (9 mm)\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\noindent\textbf{Limitations.} The study uses a single public dataset from one institution, a fixed 6 mm sphere instead of manual lesion segmentations, and a lightweight 2D CNN; one lesion had conflicting labels in the source annotation. The decision support tool is intended for research and not for clinical diagnosis.
+
+% ---------------------------------------------------------------------
+\section{Conclusion}
+This study showed that lesion localization error, which is unavoidable in clinical use, substantially degrades prostate lesion classifiers, and that the effect is far stronger for radiomics than for CNNs. A novel shift-robust hybrid model, in which both the CNN and the radiomics classifier are trained on randomly displaced lesion points and their outputs are fused, was proposed. It achieved the best performance at the exact lesion location (ROC-AUC 0.795, F1 0.562) and was significantly better than the conventional hybrid at every localization error from 0 to 12 mm. In addition, the study revealed that simulating localization error with 3D shifts introduces an interpolation artefact that exaggerates CNN degradation, and recommended slice-aligned evaluation. Future work will extend the approach to multi-centre data, 3D architectures, lesion segmentation masks and explainability analyses of the hybrid decisions.
+
+% \section*{Acknowledgment / Declaration}
+% [If required by the course or journal: e.g. "An AI assistant was used for coding support and language editing."]
+
+% ---------------------------------------------------------------------
+\begin{thebibliography}{99}\small
+\bibitem{weinreb2016} J. C. Weinreb \emph{et al.}, ``PI-RADS Prostate Imaging -- Reporting and Data System: 2015, Version 2,'' \emph{European Urology}, vol. 69, no. 1, pp. 16--40, 2016.
+\bibitem{litjens2014} G. Litjens, O. Debats, J. Barentsz, N. Karssemeijer, and H. Huisman, ``Computer-aided detection of prostate cancer in MRI,'' \emph{IEEE Transactions on Medical Imaging}, vol. 33, no. 5, pp. 1083--1092, 2014.
+\bibitem{armato2018} S. G. Armato III \emph{et al.}, ``PROSTATEx Challenges for computerized classification of prostate lesions from multiparametric magnetic resonance images,'' \emph{Journal of Medical Imaging}, vol. 5, no. 4, 044501, 2018.
+\bibitem{clark2013} K. Clark \emph{et al.}, ``The Cancer Imaging Archive (TCIA): Maintaining and operating a public information repository,'' \emph{Journal of Digital Imaging}, vol. 26, no. 6, pp. 1045--1057, 2013.
+\bibitem{fedorov2021} A. Fedorov \emph{et al.}, ``NCI Imaging Data Commons,'' \emph{Cancer Research}, vol. 81, no. 16, pp. 4188--4193, 2021.
+\bibitem{lambin2012} P. Lambin \emph{et al.}, ``Radiomics: Extracting more information from medical images using advanced feature analysis,'' \emph{European Journal of Cancer}, vol. 48, no. 4, pp. 441--446, 2012.
+\bibitem{gillies2016} R. J. Gillies, P. E. Kinahan, and H. Hricak, ``Radiomics: Images are more than pictures, they are data,'' \emph{Radiology}, vol. 278, no. 2, pp. 563--577, 2016.
+\bibitem{liu2017} S. Liu, H. Zheng, Y. Feng, and W. Li, ``Prostate cancer diagnosis using deep learning with 3D multiparametric MRI,'' in \emph{Proc. SPIE Medical Imaging 2017: Computer-Aided Diagnosis}, vol. 10134, 2017. arXiv:1703.04078.
+\bibitem{zwanenburg2019} A. Zwanenburg \emph{et al.}, ``Assessing robustness of radiomic features by image perturbation,'' \emph{Scientific Reports}, vol. 9, 614, 2019.
+\bibitem{azulay2019} A. Azulay and Y. Weiss, ``Why do deep convolutional networks generalize so poorly to small image transformations?,'' \emph{Journal of Machine Learning Research}, vol. 20, no. 184, pp. 1--25, 2019.
+\bibitem{haralick1973} R. M. Haralick, K. Shanmugam, and I. Dinstein, ``Textural features for image classification,'' \emph{IEEE Transactions on Systems, Man, and Cybernetics}, vol. SMC-3, no. 6, pp. 610--621, 1973.
+\bibitem{chawla2002} N. V. Chawla, K. W. Bowyer, L. O. Hall, and W. P. Kegelmeyer, ``SMOTE: Synthetic minority over-sampling technique,'' \emph{Journal of Artificial Intelligence Research}, vol. 16, pp. 321--357, 2002.
+\bibitem{cortes1995} C. Cortes and V. Vapnik, ``Support-vector networks,'' \emph{Machine Learning}, vol. 20, no. 3, pp. 273--297, 1995.
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \emph{Machine Learning}, vol. 45, no. 1, pp. 5--32, 2001.
+\bibitem{efron1993} B. Efron and R. J. Tibshirani, \emph{An Introduction to the Bootstrap}. New York: Chapman \& Hall, 1993.
+\bibitem{claeskens2016} G. Claeskens, J. R. Magnus, A. L. Vasnev, and W. Wang, ``The forecast combination puzzle: A simple theoretical explanation,'' \emph{International Journal of Forecasting}, vol. 32, no. 3, pp. 754--762, 2016.
+\bibitem{pedregosa2011} F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{Journal of Machine Learning Research}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{lemaitre2017} G. Lemaître, F. Nogueira, and C. K. Aridas, ``Imbalanced-learn: A Python toolbox to tackle the curse of imbalanced datasets in machine learning,'' \emph{Journal of Machine Learning Research}, vol. 18, no. 17, pp. 1--5, 2017.
+\bibitem{paszke2019} A. Paszke \emph{et al.}, ``PyTorch: An imperative style, high-performance deep learning library,'' in \emph{Advances in Neural Information Processing Systems 32}, 2019.
+\bibitem{lowekamp2013} B. C. Lowekamp, D. T. Chen, L. Ibáñez, and D. Blezek, ``The design of SimpleITK,'' \emph{Frontiers in Neuroinformatics}, vol. 7, 45, 2013.
+\end{thebibliography}
+
+\end{document}

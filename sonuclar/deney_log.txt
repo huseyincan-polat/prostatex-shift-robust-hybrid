@@ -1,0 +1,19 @@
+﻿lezyon: 504 | pozitif: 115 | tıklama mesafeleri: [0, 3, 3, 6, 6, 9, 9, 12, 12]
+seed 42 kat 1 | 282 sn | merkez AUC: cnn_merkez=0.760 cnn_tutarlilik_tta=0.752 rf_merkez=0.729
+seed 42 kat 2 | 269 sn | merkez AUC: cnn_merkez=0.742 cnn_tutarlilik_tta=0.719 rf_merkez=0.786
+seed 42 kat 3 | 274 sn | merkez AUC: cnn_merkez=0.750 cnn_tutarlilik_tta=0.735 rf_merkez=0.714
+seed 42 kat 4 | 269 sn | merkez AUC: cnn_merkez=0.635 cnn_tutarlilik_tta=0.685 rf_merkez=0.725
+seed 42 kat 5 | 220 sn | merkez AUC: cnn_merkez=0.833 cnn_tutarlilik_tta=0.808 rf_merkez=0.778
+kaydedildi: sonuclar/deney_seed42.npz
+seed 7 kat 1 | 273 sn | merkez AUC: cnn_merkez=0.819 cnn_tutarlilik_tta=0.841 rf_merkez=0.788
+seed 7 kat 2 | 273 sn | merkez AUC: cnn_merkez=0.720 cnn_tutarlilik_tta=0.737 rf_merkez=0.786
+seed 7 kat 3 | 232 sn | merkez AUC: cnn_merkez=0.731 cnn_tutarlilik_tta=0.810 rf_merkez=0.775
+seed 7 kat 4 | 253 sn | merkez AUC: cnn_merkez=0.672 cnn_tutarlilik_tta=0.724 rf_merkez=0.714
+seed 7 kat 5 | 314 sn | merkez AUC: cnn_merkez=0.690 cnn_tutarlilik_tta=0.784 rf_merkez=0.758
+kaydedildi: sonuclar/deney_seed7.npz
+seed 1 kat 1 | 210 sn | merkez AUC: cnn_merkez=0.826 cnn_tutarlilik_tta=0.810 rf_merkez=0.800
+seed 1 kat 2 | 241 sn | merkez AUC: cnn_merkez=0.658 cnn_tutarlilik_tta=0.626 rf_merkez=0.662
+seed 1 kat 3 | 251 sn | merkez AUC: cnn_merkez=0.712 cnn_tutarlilik_tta=0.768 rf_merkez=0.810
+seed 1 kat 4 | 263 sn | merkez AUC: cnn_merkez=0.710 cnn_tutarlilik_tta=0.770 rf_merkez=0.890
+seed 1 kat 5 | 250 sn | merkez AUC: cnn_merkez=0.758 cnn_tutarlilik_tta=0.809 rf_merkez=0.722
+kaydedildi: sonuclar/deney_seed1.npz

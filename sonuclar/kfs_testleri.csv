@@ -1,0 +1,16 @@
+﻿A,B,mesafe_mm,fark,GA_alt,GA_ust,p_bootstrap,anlamli_0.05
+KFS (önerilen),Ortalama hibrit,0,-0.015,-0.023,-0.008,0.001,True
+KFS (önerilen),Ortalama hibrit,3,-0.016,-0.024,-0.007,0.001,True
+KFS (önerilen),Ortalama hibrit,6,-0.017,-0.025,-0.01,0.001,True
+KFS (önerilen),Ortalama hibrit,9,-0.014,-0.022,-0.005,0.001,True
+KFS (önerilen),Ortalama hibrit,12,-0.015,-0.026,-0.006,0.004,True
+KFS (önerilen),Klasik stacking,0,-0.01,-0.018,-0.001,0.032,True
+KFS (önerilen),Klasik stacking,3,-0.009,-0.017,-0.001,0.032,True
+KFS (önerilen),Klasik stacking,6,-0.007,-0.015,0.001,0.066,False
+KFS (önerilen),Klasik stacking,9,-0.002,-0.012,0.008,0.708,False
+KFS (önerilen),Klasik stacking,12,-0.002,-0.012,0.009,0.748,False
+Klasik stacking,Ortalama hibrit,0,-0.005,-0.011,0.001,0.094,False
+Klasik stacking,Ortalama hibrit,3,-0.006,-0.012,-0.001,0.036,True
+Klasik stacking,Ortalama hibrit,6,-0.01,-0.016,-0.004,0.001,True
+Klasik stacking,Ortalama hibrit,9,-0.012,-0.019,-0.005,0.002,True
+Klasik stacking,Ortalama hibrit,12,-0.014,-0.022,-0.006,0.001,True

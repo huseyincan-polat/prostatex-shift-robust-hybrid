@@ -1,0 +1,13 @@
+﻿,0 mm,3 mm,6 mm,9 mm,12 mm
+CNN merkez,0.723,0.72,0.679,0.647,0.626
+CNN standart artırma,0.721,0.722,0.672,0.626,0.628
+CNN kaydırmalı,0.742,0.731,0.697,0.682,0.654
+CNN kayd.+tutarlılık,0.751,0.741,0.708,0.685,0.654
+CNN merkez + TTA,0.726,0.724,0.683,0.647,0.624
+CNN kaydırmalı + TTA,0.743,0.732,0.697,0.683,0.651
+CNN önerilen (kayd.+tutarlılık+TTA),0.751,0.742,0.707,0.685,0.652
+Radyomik RF merkez,0.76,0.763,0.681,0.62,0.561
+Radyomik RF kaydırmalı,0.768,0.767,0.722,0.641,0.575
+Hibrit taban,0.78,0.779,0.71,0.663,0.621
+Hibrit önerilen,0.801,0.799,0.757,0.696,0.645
+Hibrit kaydırmalı (CNN kayd. + RF kayd.),0.799,0.795,0.751,0.695,0.649

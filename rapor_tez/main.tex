@@ -1,0 +1,693 @@
+﻿% =====================================================================
+%  Project report  --  Overleaf: New Project -> Upload Project -> rapor_tez.zip
+%  Compiler: pdfLaTeX
+% =====================================================================
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[a4paper,top=3.2cm,bottom=3.0cm,left=3.0cm,right=3.0cm,headheight=1.6cm,headsep=0.6cm,footskip=1.4cm]{geometry}
+\usepackage{graphicx,booktabs,multirow,array,amsmath,amssymb,xcolor,url,caption,subcaption,float,enumitem}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parskip}{4pt}
+\setlist{itemsep=2pt,topsep=3pt}
+
+% ---------- header / footer (logo, page number, university address) ----------
+% the logo is loaded once into a box and reused on every page (faster compilation)
+\newsavebox{\arellogo}
+\sbox{\arellogo}{\includegraphics[height=1.15cm]{figures/arel_logo.jpg}}
+\newcommand{\arelfooter}{\footnotesize Arel Üniversitesi, Müh. Mim Fak. Bilgisayar Mühendisliği. Türkoba Mahallesi, Erguvan Sokak,\\ No:26, K 34537, Tepekent -- Büyükçekmece, İstanbul}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\usebox{\arellogo}}
+\fancyhead[R]{\thepage}
+\fancyfoot[C]{\arelfooter}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyhead[L]{\usebox{\arellogo}}\fancyhead[R]{\thepage}\fancyfoot[C]{\arelfooter}\renewcommand{\headrulewidth}{0pt}}
+
+\begin{document}
+
+% ============================ TITLE PAGE ============================
+\thispagestyle{plain}
+\begin{center}
+\vspace*{0.3cm}
+{\LARGE Lesion Localization Error in Prostate Cancer Classification: A Shift-Robust Hybrid of CNN and Radiomic Features\par}
+\vspace{0.7cm}
+{\large
+\begin{tabular}{cc}
+Hüseyin Can Polat & Asım Seyran\\
+220303047 & 220303026
+\end{tabular}\par}
+\vspace{0.5cm}
+{\large Department of Computer Engineering\\ Istanbul Arel University, Istanbul, Türkiye\par}
+\vspace{0.4cm}
+\end{center}
+
+\begin{center}\textbf{Abstract}\end{center}
+\vspace{-0.3cm}
+\begin{quote}\small
+Prostate cancer is one of the most common cancers in men, and multiparametric MRI (mpMRI) is used to decide whether a suspicious lesion is clinically significant. Computer-aided classification systems usually assume that the lesion coordinate given to the model is exact, but in practice a radiologist or a detector places this point with an error of several millimetres. In this study, we build a complete classification system on the public ProstateX dataset (327 patients, 504 lesions, 115 clinically significant) and investigate how this localization error affects the models. Each lesion is described in two ways: 28 handcrafted radiomic features (intensity statistics and GLCM texture) computed from T2-weighted and ADC images, and a 14-channel image patch processed by a convolutional neural network (CNN). The radiomic features are cleaned with missing-value imputation, IQR outlier clipping, z-score normalization and SMOTE, and five classic classifiers are tuned with nested 5-fold cross-validation and grid search. As our novel method, we train both the CNN and the radiomics classifier on patches taken around randomly shifted points ($\le$6 mm) and fuse their probabilities. At the exact lesion location the proposed hybrid reached an ROC-AUC of 0.795 and an F1-score of 0.562, better than all single models. Under realistic slice-aligned localization errors of 0--12 mm, it was significantly better than the conventional hybrid at every distance (AUC gain +0.022 to +0.044, $p \le 0.02$). We also found that the common way of simulating localization error with 3D shifts creates an interpolation artefact that exaggerates the degradation of CNNs. Finally, we built an interactive decision support tool that lets the user click on a lesion and returns the predicted probability.
+\end{quote}
+
+\noindent\textbf{Keywords:} prostate cancer, multiparametric MRI, radiomics, convolutional neural network, hybrid classification, robustness, localization error
+
+\newpage
+\begingroup\footnotesize\setlength{\parskip}{0pt}\tableofcontents\endgroup
+\newpage
+
+% ============================ 1 INTRODUCTION ============================
+\section{Introduction}
+
+Prostate cancer is one of the most frequently diagnosed cancers in men worldwide and one of the leading causes of cancer death~\cite{siegel2024}. Many prostate tumours grow slowly and never threaten the life of the patient, while others are aggressive and need early treatment. For this reason, the key clinical question is not only whether a tumour exists, but whether it is \emph{clinically significant}. Treating every small lesion causes overtreatment and side effects, while missing an aggressive lesion can be fatal.
+
+Multiparametric magnetic resonance imaging (mpMRI) has become central to answering this question. It combines T2-weighted (T2W) images, which show the anatomy of the prostate, with diffusion-weighted imaging (DWI), which measures how freely water molecules move in the tissue. The apparent diffusion coefficient (ADC) map derived from DWI is low in densely packed tumour tissue. Large clinical studies have shown that mpMRI before biopsy improves the detection of clinically significant cancer~\cite{ahmed2017}, and the PI-RADS guidelines describe how radiologists should read these images~\cite{weinreb2016,turkbey2019}. However, reading mpMRI is time-consuming, needs experience, and different radiologists can give different scores to the same lesion. Computer-aided diagnosis (CAD) systems that classify lesions automatically can support radiologists and act as a second opinion.
+
+Two families of methods are used for CAD on prostate MRI. \emph{Radiomics} methods extract handcrafted descriptors, such as intensity statistics and texture features, from a region around the lesion and classify them with classic machine learning algorithms~\cite{lambin2012,gillies2016}. These features are easy to interpret and work well with small datasets. \emph{Deep learning} methods, mainly convolutional neural networks (CNNs), learn features directly from the image~\cite{litjens2017survey}. The public ProstateX challenge made it possible to compare many such methods on the same data~\cite{litjens2014,armato2018}, and recent large studies such as PI-CAI have shown that AI systems can reach radiologist-level performance~\cite{saha2024}.
+
+Both families share a hidden assumption: the model is told exactly where the lesion is. In ProstateX, a single 3D coordinate is given for every lesion, and image patches or regions of interest are centred on this point. The reported accuracies are obtained under this ideal condition. In real use, however, the point is placed by a radiologist with a single mouse click, or produced by an automatic detector, and it is often a few millimetres away from the true centre of the lesion. Radiomic features are known to be sensitive to small changes in the image and the region of interest~\cite{zwanenburg2019}, and CNNs can change their output under small translations~\cite{azulay2019,engstrom2019}. Nevertheless, how strongly prostate lesion classifiers degrade under localization error, and how this can be prevented, has received little attention.
+
+In this project we address this gap. We first build a complete classification pipeline on ProstateX: data download and conversion, coordinate verification, lesion patch extraction, radiomic feature extraction with a careful preprocessing scheme, five classic classifiers tuned with nested cross-validation, and a CNN. We then simulate localization errors from 0 to 12 mm and measure how each model degrades. Based on these results, we propose a hybrid model that is robust to localization error. Our main contributions are:
+
+\begin{itemize}
+  \item \textbf{A systematic analysis of localization error.} We show, with statistical tests over repeated cross-validation, that radiomics is much more fragile than CNNs: the ROC-AUC of a radiomics random forest drops from 0.760 to 0.559 at 12 mm, almost chance level.
+  \item \textbf{A novel shift-robust hybrid model.} Both the CNN and the radiomics classifier are trained on patches extracted around randomly shifted lesion points, and their probabilities are averaged. The model is the best at the exact location (AUC 0.795) and significantly better than the conventional hybrid at every shift distance.
+  \item \textbf{A methodological finding.} Simulating localization error with 3D random shifts moves the sampling grid between MRI slices and blurs the patches. This artefact exaggerates the degradation of CNNs and even gives a ``shortcut'' to learning-based quality checks. We propose a slice-aligned protocol instead.
+  \item \textbf{Honest negative results.} We report several ideas that did not help (consistency loss, test-time augmentation, uncertainty-based warnings and a location-aware stacking meta-learner), which supports the simple design of the final model.
+  \item \textbf{A decision support tool.} The final models are packaged in an interactive application in which the user clicks on a lesion and receives the predicted probability.
+\end{itemize}
+
+The rest of this report is organised as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:background} explains the background methods. Section~\ref{sec:dataset} describes the dataset and the simulation of localization error. Section~\ref{sec:method} presents the proposed method. Section~\ref{sec:results} reports the experiments and results, Section~\ref{sec:demo} the demo application, and Sections~\ref{sec:discussion} and~\ref{sec:conclusion} discuss and conclude the work.
+
+% ============================ 2 RELATED WORK ============================
+\section{Related Work}\label{sec:related}
+
+\subsection{Computer-Aided Diagnosis on Prostate MRI}
+Early CAD systems for prostate MRI combined voxel-wise features with classic classifiers. Litjens et al.~\cite{litjens2014} developed a fully automated system that first detects candidate regions and then classifies them, and their data later formed the basis of the ProstateX dataset. In the ProstateX challenge, organised by SPIE, AAPM and NCI, participants had to classify lesions given by a coordinate as clinically significant or not~\cite{armato2018}. Thirty-two groups submitted 71 methods, and the four best methods could not be statistically distinguished. This showed that automatic classification is feasible, but also that many very different approaches reach similar performance. The more recent PI-CAI study evaluated AI systems on more than ten thousand examinations and compared them with radiologists~\cite{saha2024}.
+
+\subsection{Radiomics and Classic Machine Learning}
+Radiomics converts medical images into quantitative features that can be analysed with statistical and machine learning methods~\cite{lambin2012,gillies2016}. Typical features describe the intensity distribution (first-order statistics), the texture, for example with the gray-level co-occurrence matrix (GLCM)~\cite{haralick1973}, and the shape of a region of interest. The Image Biomarker Standardisation Initiative defined these features precisely to improve reproducibility~\cite{zwanenburg2020}. For prostate lesions, ADC-based features are especially informative, because clinically significant tumours restrict water diffusion. Radiomic features are usually classified with logistic regression, support vector machines or random forests, and careful preprocessing, feature scaling and handling of class imbalance are important, because datasets are small and the positive class is rare~\cite{he2009,chawla2002}. A known weakness of radiomics is its sensitivity to the exact image region: Zwanenburg et al.~\cite{zwanenburg2019} showed that many features change considerably when the region of interest is slightly perturbed.
+
+\subsection{Deep Learning for Prostate Lesion Classification}
+CNNs have become the dominant approach in medical image analysis~\cite{litjens2017survey}. In the ProstateX challenge, Liu et al.~\cite{liu2017} proposed XmasNet, a VGG-like CNN that uses 3D mpMRI patches and data augmentation with rotations and slicing; it reached the second-highest AUC (0.84) on the challenge test set. Mehrtash et al.~\cite{mehrtash2017} used a 3D CNN with patches centred on the finding locations from T2W, DWI and DCE images. These methods show that CNNs can learn useful features directly from patches, but they also centre their inputs on the given coordinate and assume that it is correct.
+
+\subsection{Robustness, Data Augmentation and Shortcut Learning}
+Data augmentation, such as rotations, flips and translations, is widely used to make CNNs more robust and to reduce overfitting~\cite{shorten2019}. Nevertheless, Azulay and Weiss~\cite{azulay2019} showed that modern CNNs can change their prediction under shifts of only a few pixels, and Engstrom et al.~\cite{engstrom2019} showed that small rotations and translations can strongly reduce accuracy. A related problem is \emph{shortcut learning}: a model can reach good results by using a simple but irrelevant signal in the data instead of the intended one~\cite{geirhos2020}. In medical imaging, DeGrave et al.~\cite{degrave2021} showed that COVID-19 detectors relied on hospital-specific image properties instead of lung findings. As we show in Section~\ref{sec:shortcut}, a similar shortcut appears when localization error is simulated with 3D shifts.
+
+\subsection{Hybrid and Ensemble Approaches}
+Combining several classifiers often gives better and more stable predictions than any single model~\cite{kittler1998}. Bagging trains models on bootstrap samples and averages them~\cite{breiman1996}; random forests extend this idea with random feature subsets~\cite{breiman2001}. Stacking trains a meta-learner on the outputs of base models~\cite{wolpert1992}. However, simple averaging is often surprisingly hard to beat, a phenomenon known as the ``forecast combination puzzle''~\cite{claeskens2016}. Hybrid models that combine different learners or different representations have also been successful on medical data, for example in the prediction of concomitant diseases of Hashimoto's thyroiditis~\cite{atas2023bmc}, the early detection of blood disorders~\cite{atas2023blood} and the classification of childhood allergies~\cite{atas2024allergy}. Combining deep CNN features with handcrafted radiomic features is a natural way to join the strengths of both representations.
+
+\subsection{Position of Our Work}
+Table~\ref{tab:position} summarises how our work differs from previous studies. Previous ProstateX studies report performance only at the given coordinate. Robustness studies in radiomics analyse small perturbations of the region of interest, but not the combination with CNNs and not a training method to reduce the problem. To the best of our knowledge, our study is the first on ProstateX to (i) measure the effect of localization errors up to 12 mm on both radiomics and CNN models with statistical tests, (ii) train both representations on shifted points and fuse them, and (iii) show that 3D shift simulation is biased and propose a slice-aligned evaluation.
+
+\begin{table}[H]\centering\small
+\caption{Position of our work compared with related studies.}\label{tab:position}
+\begin{tabular}{p{3.4cm}cccc}\toprule
+Study & Radiomics & CNN & Hybrid & Localization error\\\midrule
+Litjens et al.~\cite{litjens2014} & \checkmark & -- & -- & --\\
+Liu et al.~\cite{liu2017} (XmasNet) & -- & \checkmark & -- & --\\
+Mehrtash et al.~\cite{mehrtash2017} & -- & \checkmark & -- & --\\
+Zwanenburg et al.~\cite{zwanenburg2019} & \checkmark & -- & -- & small ROI perturbation\\
+\textbf{This work} & \checkmark & \checkmark & \checkmark & 0--12 mm, trained and tested\\\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================ 3 BACKGROUND ============================
+\section{Background}\label{sec:background}
+
+\subsection{Multiparametric MRI of the Prostate}
+The prostate is divided into anatomical zones, mainly the peripheral zone (PZ), the transition zone (TZ) and the anterior fibromuscular stroma (AS). Most cancers arise in the PZ. In T2W images, tumours usually appear as areas of low signal intensity, but benign changes such as prostatitis or benign prostatic hyperplasia can look similar. DWI measures the random motion of water molecules. In tumours, cells are packed densely and water motion is restricted, so the ADC value is low and the lesion looks dark on the ADC map. PI-RADS uses DWI/ADC as the main sequence for the peripheral zone and T2W for the transition zone~\cite{weinreb2016,turkbey2019}. For this reason we use both T2W and ADC images in our models.
+
+\subsection{Radiomic Features}
+Let $V=\{v_1,\dots,v_N\}$ be the intensities of the voxels inside the region of interest. \emph{First-order features} describe their distribution, for example the mean $\mu$, the standard deviation $\sigma$, percentiles, and the shape of the histogram:
+\begin{equation}
+\mu=\frac{1}{N}\sum_{i=1}^{N} v_i,\qquad
+\text{skewness}=\frac{\frac{1}{N}\sum_i (v_i-\mu)^3}{\sigma^3},\qquad
+\text{kurtosis}=\frac{\frac{1}{N}\sum_i (v_i-\mu)^4}{\sigma^4}-3 .
+\end{equation}
+\emph{Texture features} describe the spatial arrangement of intensities. The gray-level co-occurrence matrix (GLCM) $P(i,j)$ counts how often a voxel with gray level $i$ occurs next to a voxel with gray level $j$ at a given distance and direction, normalised to sum to one~\cite{haralick1973}. From this matrix we compute:
+\begin{align}
+\text{Contrast}&=\sum_{i,j}(i-j)^2P(i,j), &
+\text{Homogeneity}&=\sum_{i,j}\frac{P(i,j)}{1+(i-j)^2},\\
+\text{Energy}&=\sqrt{\sum_{i,j}P(i,j)^2}, &
+\text{Dissimilarity}&=\sum_{i,j}|i-j|\,P(i,j),\\
+\text{Correlation}&=\sum_{i,j}\frac{(i-\mu_i)(j-\mu_j)P(i,j)}{\sigma_i\sigma_j}. &&
+\end{align}
+A tumour typically has a lower mean ADC and a more heterogeneous texture than normal tissue.
+
+\subsection{Data Preprocessing}
+Real data are rarely clean, and the geometry of the feature space strongly affects many classifiers~\cite{daume2017}. We use four preprocessing steps.
+
+\textbf{Missing values.} Some features cannot be computed for every lesion, for example the skewness of a region with constant intensity. Missing values are replaced by the median of the feature, which is robust to extreme values.
+
+\textbf{Outliers.} Values far outside the normal range can dominate distance-based and linear models. Using the interquartile range $\mathrm{IQR}=Q_3-Q_1$, every value is clipped to the interval $[Q_1-1.5\,\mathrm{IQR},\;Q_3+1.5\,\mathrm{IQR}]$ (winsorising) instead of removing the whole sample.
+
+\textbf{Normalization.} Features have very different scales (for example ADC values around 1000 and GLCM correlation between $-1$ and 1). Each feature is transformed to zero mean and unit variance with the z-score $z=(x-\mu)/\sigma$, so that no feature dominates only because of its scale.
+
+\textbf{Class imbalance.} Only 22.8\% of the lesions are clinically significant. A classifier trained on such data tends to predict the majority class. SMOTE~\cite{chawla2002} creates new synthetic minority samples by interpolating between a minority sample $x_i$ and one of its $k$ nearest minority neighbours $x_{nn}$:
+\begin{equation}
+x_{\text{new}} = x_i + \lambda\,(x_{nn}-x_i),\qquad \lambda\sim U(0,1).
+\end{equation}
+All four steps are fitted only on the training data of each fold and then applied to the test data; otherwise information from the test data would leak into the model and the results would be too optimistic.
+
+\subsection{Classic Classifiers}
+\textbf{Logistic regression} models the probability of the positive class as $p(y=1\mid x)=\sigma(w^\top x+b)$ with the sigmoid function $\sigma(t)=1/(1+e^{-t})$, and is trained by minimising the regularised log-loss. The parameter $C$ controls the strength of the $L_2$ regularization.
+
+\textbf{Support vector machines} (SVM) find the hyperplane with the largest margin between the classes~\cite{cortes1995}. With slack variables $\xi_i$ the soft-margin problem is
+\begin{equation}
+\min_{w,b,\xi}\;\frac12\|w\|^2 + C\sum_{i}\xi_i\quad \text{s.t.}\quad y_i(w^\top\phi(x_i)+b)\ge 1-\xi_i,\;\xi_i\ge0 .
+\end{equation}
+With the radial basis function (RBF) kernel $K(x,x')=\exp(-\gamma\|x-x'\|^2)$ the SVM can learn non-linear decision boundaries.
+
+\textbf{Decision trees} split the data recursively on single features so that the child nodes become as pure as possible, for example by minimising the Gini impurity $G=1-\sum_k p_k^2$~\cite{breiman1984}. Trees are easy to interpret but overfit easily when they grow deep; the maximum depth and the minimum number of samples per leaf limit their complexity.
+
+\textbf{Naive Bayes} applies Bayes' rule with the assumption that the features are conditionally independent given the class. In the Gaussian version each feature follows a normal distribution per class. Although the independence assumption is rarely true, the classifier is fast and often works well.
+
+\textbf{Random forests} combine many decision trees trained on bootstrap samples of the data (bagging) and on random subsets of the features at each split~\cite{breiman1996,breiman2001}. Averaging many diverse trees reduces the variance of single trees.
+
+\subsection{Convolutional Neural Networks}
+A CNN processes an image with a sequence of layers. A \emph{convolution layer} slides small learnable filters over the input and produces feature maps; for a filter $w$ and input $x$,
+\begin{equation}
+(x * w)(i,j) = \sum_{c}\sum_{u,v} x_c(i+u,\,j+v)\,w_c(u,v) + b .
+\end{equation}
+\emph{Batch normalization} normalises the activations within each mini-batch and speeds up training~\cite{ioffe2015}. The \emph{ReLU} activation $f(t)=\max(0,t)$ adds non-linearity, and \emph{max pooling} reduces the spatial size and gives a small amount of translation invariance. After several such blocks, \emph{global average pooling} summarises each feature map with one value, and a final linear layer with a sigmoid output gives the probability. The network is trained with gradient-based optimisation, here with Adam~\cite{kingma2015}, to minimise the binary cross-entropy. To handle class imbalance we weight the positive class by $w_+=N_{\text{neg}}/N_{\text{pos}}$:
+\begin{equation}
+\mathcal{L}_{\text{BCE}} = -\frac{1}{n}\sum_{i=1}^{n}\Big[w_+\,y_i\log p_i + (1-y_i)\log(1-p_i)\Big].
+\end{equation}
+
+\subsection{Model Validation}
+A model must be evaluated on data that it has not seen during training; otherwise overfitting cannot be detected~\cite{daume2017}. In \emph{$k$-fold cross-validation} the data are divided into $k$ folds; each fold is used once as the test set while the model is trained on the others. Hyperparameters, such as $C$ of an SVM, must be chosen without looking at the test data. We therefore use \emph{nested cross-validation}: an inner cross-validation inside each training set selects the hyperparameters with grid search, and the outer cross-validation estimates the performance of the whole procedure~\cite{varma2006}. Because one patient can have several lesions, all folds are formed at the patient level, so that lesions of the same patient never appear in both the training and the test set. Every learning algorithm also has an \emph{inductive bias}, the set of assumptions it uses to generalise beyond the training data~\cite{daume2017}; in our method, training on shifted points encodes the assumption that the label of a lesion does not change when the point moves by a few millimetres.
+
+\subsection{Evaluation Metrics and Statistical Testing}
+With true positives $TP$, false positives $FP$, true negatives $TN$ and false negatives $FN$, we compute
+\begin{equation}
+\text{Accuracy}=\frac{TP+TN}{TP+TN+FP+FN},
+\end{equation}
+\begin{equation}
+\text{Precision}=\frac{TP}{TP+FP},\qquad
+\text{Recall}=\frac{TP}{TP+FN},
+\end{equation}
+\begin{equation}
+\text{Specificity}=\frac{TN}{TN+FP},\qquad F_1=\frac{2\cdot\text{Precision}\cdot\text{Recall}}{\text{Precision}+\text{Recall}} .
+\end{equation}
+The receiver operating characteristic (ROC) curve shows the true positive rate against the false positive rate for all thresholds, and the area under it (ROC-AUC) is the probability that a randomly chosen positive lesion receives a higher score than a randomly chosen negative one~\cite{fawcett2006}. Because accuracy is misleading on imbalanced data, ROC-AUC and F1 are our main metrics. To decide whether a difference between two models is real or only due to chance, we use a \emph{paired bootstrap}~\cite{efron1993}: patients are sampled with replacement 1000 times, the AUC difference is computed on every sample, and the 2.5th and 97.5th percentiles give a 95\% confidence interval. If this interval does not contain zero, the difference is statistically significant at the 5\% level.
+
+% ============================ 4 DATASET ============================
+\section{Dataset}\label{sec:dataset}
+
+\subsection{The ProstateX Dataset}
+ProstateX is a public dataset of prostate mpMRI examinations collected at Radboud University Medical Center and released for the SPIE-AAPM-NCI PROSTATEx challenge~\cite{litjens2014,armato2018}. It is distributed through The Cancer Imaging Archive~\cite{clark2013}. For every lesion, the dataset provides a 3D coordinate in scanner space, the prostate zone, and a label that indicates whether the lesion is clinically significant (Gleason score $\ge 7$) according to biopsy. Only the training part of the challenge has public labels, so all our experiments use these cases.
+
+\subsection{Data Download and Conversion}
+We downloaded the images through the NCI Imaging Data Commons (IDC)~\cite{fedorov2021} with the \texttt{idc-index} Python package. For each patient, only the two series needed by our models were selected: the axial T2-weighted turbo spin echo series (\texttt{t2\_tse\_tra}) and the ADC map computed from DWI. In total, about 2.1~GB of DICOM data (13\,675 files) were downloaded for 342 patients. Each series was converted to a compressed NIfTI file with SimpleITK~\cite{lowekamp2013}, which keeps the geometry of the image (origin, spacing and direction) so that scanner coordinates can be mapped to voxels.
+
+\subsection{Coordinate Verification}
+Because the whole study depends on the lesion coordinates, we checked visually that they fall on the lesions. Figure~\ref{fig:coord} shows examples: the given coordinate (red cross) is drawn on the T2W and ADC images. In the clinically significant examples the point lies in a dark (low ADC) region, as expected.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figures/coordinate_check.jpg}
+\caption{Coordinate verification. Top: T2W slice at the lesion coordinate with patient number, zone and label; bottom: ADC map at the same position.}\label{fig:coord}
+\end{figure}
+
+\subsection{Lesions and Labels}
+After removing lesions without a valid coordinate or without both series, 504 lesions from 327 patients remained. Table~\ref{tab:data} and Figure~\ref{fig:dist} show their distribution. Only 115 lesions (22.8\%) are clinically significant, so the dataset is clearly imbalanced. The share of significant lesions differs strongly between zones: it is high in the anterior stroma and low in the transition zone.
+
+\begin{table}[H]\centering
+\caption{Distribution of the 504 lesions by prostate zone and label.}\label{tab:data}
+\begin{tabular}{lcccc}\toprule
+Zone & Lesions & Significant & Not significant & Significant (\%)\\\midrule
+Peripheral zone (PZ) & 289 & 52 & 237 & 18.0\\
+Transition zone (TZ) & 131 & 18 & 113 & 13.7\\
+Anterior stroma (AS) & 80 & 45 & 35 & 56.3\\
+Seminal vesicle (SV) & 4 & 0 & 4 & 0.0\\\midrule
+\textbf{Total} & \textbf{504} & \textbf{115} & \textbf{389} & \textbf{22.8}\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_data_dist.jpg}
+\caption{Lesions per zone (numbers: significant / total) and the overall class balance.}\label{fig:dist}
+\end{figure}
+
+\subsection{Lesion Patches}
+T2W and ADC images have different resolutions and orientations. To give all models the same input, both images are resampled with linear interpolation on a common grid that is aligned with the T2W image and centred on the lesion point. The grid has a spacing of $0.5\times0.5\times3$~mm and a size of $64\times64\times7$ voxels, which covers $32\times32\times21$~mm. The seven T2W slices and seven ADC slices are stacked into a 14-channel input. For the experiments with test-time shifts we also store a slightly larger $76\times76\times7$ patch, from which shifted $64\times64$ sub-patches can be cut without resampling again; we verified that the centre sub-patch is identical to the original patch.
+
+\subsection{Simulating Localization Error}\label{sec:sim}
+For each lesion we generate nine click points: the true centre and two random directions at each distance of 3, 6, 9 and 12~mm. Two scenarios are considered:
+\begin{itemize}
+  \item \textbf{3D random-direction shift.} The direction is a random unit vector in 3D. This is the simplest way to simulate an imprecise coordinate.
+  \item \textbf{Slice-aligned shift.} The direction lies in the axial image plane. This reflects clinical reality: a radiologist always clicks on an acquired slice, so the point moves within the slice. As we show in Section~\ref{sec:shortcut}, this difference matters.
+\end{itemize}
+Figure~\ref{fig:shiftex} shows the patches of one lesion for the slice-aligned scenario. As the error grows, the true lesion centre (yellow circle) moves away from the patch centre (red cross), and at 12~mm it is close to the border of the patch.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figures/fig_shift_examples.jpg}
+\caption{Slice-aligned localization error for lesion ProstateX-0015. Red cross: clicked point (patch centre); yellow circle: true lesion centre.}\label{fig:shiftex}
+\end{figure}
+
+% ============================ 5 METHOD ============================
+\section{Method}\label{sec:method}
+
+\subsection{Overview}
+Figure~\ref{fig:flow} gives an overview of the system. After the data preparation, every lesion is described in two complementary ways: a set of 28 radiomic features that summarise the region around the point, and a 14-channel image patch for the CNN. In the proposed model both branches are trained on randomly shifted points, and their probabilities are combined. The final models are used in a decision support tool.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figures/fig_flow.jpg}
+\caption{Overview of the proposed system. Orange blocks are the parts that differ from a conventional hybrid.}\label{fig:flow}
+\end{figure}
+
+\subsection{Radiomic Feature Extraction}
+For every click point, the radiomic features are computed inside a sphere with a radius of 6~mm around the point (in physical units, taking the anisotropic voxel size into account). Before extraction, the T2W intensities of each patch are standardised, because T2W signal values are not quantitative; ADC values are used directly, because they have a physical meaning. For each modality we compute nine first-order features (mean, standard deviation, minimum, maximum, 10th, 50th and 90th percentile, skewness and kurtosis) and five GLCM features (contrast, homogeneity, energy, correlation and dissimilarity) on the central slice, quantised to 32 gray levels and averaged over four directions. This gives $2\times14=28$ features per lesion.
+
+\subsection{Classic Classifiers and Hyperparameter Search}
+The five classic classifiers are each placed at the end of the same preprocessing pipeline (Figure~\ref{fig:flow}, lower branch). The complete pipeline, including SMOTE, is tuned and evaluated with nested cross-validation: the outer loop has 5 patient-grouped folds, and inside each outer training set an inner 5-fold grid search selects the hyperparameters that maximise ROC-AUC. Table~\ref{tab:grid} lists the search spaces.
+
+\begin{table}[H]\centering\small
+\caption{Grid search spaces of the classic classifiers.}\label{tab:grid}
+\begin{tabular}{lp{8.4cm}}\toprule
+Classifier & Search space\\\midrule
+Logistic regression & $C\in\{0.01,\,0.1,\,1,\,10\}$\\
+SVM (RBF kernel) & $C\in\{0.1,\,1,\,10\}$, $\gamma\in\{\text{scale},\,0.01,\,0.1\}$\\
+Decision tree & max.\ depth $\in\{3,5,7,\text{none}\}$, min.\ samples per leaf $\in\{1,5,10\}$\\
+Gaussian naive Bayes & variance smoothing $\in\{10^{-9},10^{-7},10^{-5},10^{-3}\}$\\
+Random forest (300 trees) & max.\ depth $\in\{\text{none},5,10\}$, min.\ samples per leaf $\in\{1,5\}$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{CNN Architecture}
+We use a deliberately small 2D CNN, because the dataset contains only 504 lesions and the model must train on a normal CPU. The seven slices of each modality are treated as input channels, so the network sees $14\times64\times64$ inputs. Table~\ref{tab:cnn} shows the architecture. The network has only 25\,457 trainable parameters. Before training, the T2W and ADC channels are normalised with the mean and standard deviation of the training fold. The model is trained for 30 epochs with Adam (learning rate $10^{-3}$, weight decay $10^{-4}$), batch size 32, the class-weighted BCE loss and random left--right flipping.
+
+\begin{table}[H]\centering\small
+\caption{Architecture of the CNN.}\label{tab:cnn}
+\begin{tabular}{llll}\toprule
+Layer & Operation & Output size & Parameters\\\midrule
+Input & T2W (7 slices) + ADC (7 slices) & $14\times64\times64$ & --\\
+Block 1 & Conv $3{\times}3$, 16 filters, BN, ReLU, MaxPool $2{\times}2$ & $16\times32\times32$ & 2\,064\\
+Block 2 & Conv $3{\times}3$, 32 filters, BN, ReLU, MaxPool $2{\times}2$ & $32\times16\times16$ & 4\,704\\
+Block 3 & Conv $3{\times}3$, 64 filters, BN, ReLU, MaxPool $2{\times}2$ & $64\times8\times8$ & 18\,624\\
+Head & Global average pooling, Dropout 0.3 & $64$ & --\\
+Output & Linear, sigmoid & $1$ & 65\\\midrule
+\multicolumn{3}{l}{Total trainable parameters} & 25\,457\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Proposed Method: Shift-Robust Hybrid Model}\label{sec:proposed}
+The idea of our method is simple: a model that will receive imprecise points at test time should also see imprecise points during training. Instead of extracting one centred patch per lesion, the proposed CNN receives, at every training step, a patch around a point that is randomly shifted by up to 6~mm from the lesion centre (\emph{shift-trained CNN}). In the same way, the radiomics classifier is trained on features computed at the centre and at four shifted points of every lesion (\emph{shift-trained random forest}). In this way both models learn that the label of a lesion does not change when the point moves slightly, which is exactly the inductive bias we need.
+
+The two representations make different kinds of errors: radiomics summarises a small region and is precise when the point is correct, while the CNN sees a larger field of view of 32~mm and is more tolerant to shifts. Their probabilities are therefore combined by averaging:
+\begin{equation}
+p_{\text{hybrid}} = \tfrac{1}{2}\big(p_{\text{CNN}} + p_{\text{RF}}\big),
+\end{equation}
+and a lesion is classified as clinically significant if $p_{\text{hybrid}}\ge0.5$. Algorithm~\ref{alg:proposed} summarises the method. The maximum shift of 6~mm was fixed in advance, so that the larger errors of 9 and 12~mm are never seen during training and test the generalisation of the model.
+
+\begin{algorithm}[H]
+\caption{Shift-robust hybrid model}\label{alg:proposed}
+\begin{algorithmic}[1]
+\Require training lesions $\{(V_i, c_i, y_i)\}$ (volume, centre, label), maximum shift $r=6$~mm
+\State \textbf{CNN training:}
+\For{epoch $=1,\dots,30$}
+  \For{each mini-batch $B$}
+    \State for each $i\in B$: sample a shift $\delta_i$ with $\|\delta_i\|\le r$
+    \State $x_i \gets \textsc{Patch}(V_i,\,c_i+\delta_i)$, random left--right flip
+    \State update the CNN with the class-weighted BCE loss on $\{(x_i,y_i)\}$
+  \EndFor
+\EndFor
+\State \textbf{Radiomics training:} for each lesion compute features at $c_i$ and at 4 shifted points
+\State fit: median imputation $\rightarrow$ IQR clipping $\rightarrow$ z-score $\rightarrow$ SMOTE $\rightarrow$ random forest
+\State \textbf{Prediction} for a new image $V$ and click $q$:
+\State $p \gets \frac12\big(\textsc{CNN}(\textsc{Patch}(V,q)) + \textsc{RF}(\textsc{Features}(V,q))\big)$
+\State \Return clinically significant if $p\ge0.5$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Additional Components Evaluated}\label{sec:extra}
+During the project we also tested several extensions. We report them to show which design choices were necessary.
+
+\textbf{Consistency loss.} For two differently shifted patches $a$ and $b$ of the same lesion, a term penalises different predictions:
+\begin{equation}
+\mathcal{L} = \tfrac12\big[\mathcal{L}_{\text{BCE}}(a)+\mathcal{L}_{\text{BCE}}(b)\big] + \lambda\,\big(\sigma(z_a)-\sigma(z_b)\big)^2,\qquad \lambda=1 .
+\end{equation}
+
+\textbf{Test-time augmentation (TTA).} At test time, the CNN is applied to nine patches on a $3\times3$ grid around the click (3~mm apart), and their predictions are averaged. Their standard deviation was also tested as an \emph{uncertainty} signal that could warn the user when the click is far from the lesion.
+
+\textbf{Click-quality checker.} A second CNN with the same architecture was trained, without any extra labels, to distinguish patches at the true centre from patches shifted by at least 9~mm. Its output is an ``off-centre score'' for a click.
+
+\textbf{Location-aware stacking.} Instead of fixed averaging, a logistic regression meta-learner combines the logits $z_{\text{CNN}}, z_{\text{RF}}$ of the base models together with the off-centre score $s$, the TTA standard deviation $u$, the disagreement $d=|p_{\text{CNN}}-p_{\text{RF}}|$ and their interactions ($s\,z_{\text{CNN}}$, $s\,z_{\text{RF}}$, $d\,z_{\text{CNN}}$, $d\,z_{\text{RF}}$). The idea was to trust the CNN more when the click looks unreliable.
+
+\subsection{Implementation Details}
+Table~\ref{tab:settings} summarises the main settings of the system. The whole project was implemented in Python. All experiments ran on a normal laptop CPU (8 cores) without a GPU.
+
+\begin{table}[H]\centering\small
+\caption{Main settings of the system.}\label{tab:settings}
+\begin{tabular}{lp{9.2cm}}\toprule
+Part & Settings\\\midrule
+Patches & $64\times64\times7$ voxels, $0.5\times0.5\times3$~mm, T2W + ADC (14 channels), linear interpolation\\
+Radiomics & 6~mm sphere; 9 first-order + 5 GLCM features per modality (28 total); 32 gray levels, 4 directions\\
+Preprocessing & median imputation, IQR clipping ($k=1.5$), z-score, SMOTE (inside the pipeline)\\
+Classic models & LR, SVM-RBF, decision tree, Gaussian NB, random forest (300 trees); grid search, inner 5-fold CV, ROC-AUC\\
+CNN & 3 conv blocks (16--32--64), GAP, dropout 0.3; Adam, lr $10^{-3}$, weight decay $10^{-4}$, 30 epochs, batch 32\\
+Shift training & random shift $\le6$~mm; radiomics: centre + 4 shifted points per lesion\\
+Fusion & average of CNN and random forest probabilities, threshold 0.5\\
+Evaluation & patient-grouped stratified 5-fold CV; shift experiments repeated with 3 seeds (42, 7, 1)\\
+Statistics & paired patient-level bootstrap, 1000 resamples, 95\% CI\\
+Software & scikit-learn~\cite{pedregosa2011}, imbalanced-learn~\cite{lemaitre2017}, PyTorch~\cite{paszke2019}, SimpleITK~\cite{lowekamp2013}, NumPy~\cite{harris2020}, Matplotlib~\cite{hunter2007}\\\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================ 6 RESULTS ============================
+\section{Experiments and Results}\label{sec:results}
+
+\subsection{Experimental Setup}
+All results are \emph{out-of-fold}: every lesion is predicted by a model that has never seen this lesion or any other lesion of the same patient. For the comparison at the exact lesion location (Section~\ref{sec:comp}) we use one fixed partition into five folds, which is shared by all models, so that their predictions are directly comparable. For the localization experiments, the full cross-validation was repeated with three different random partitions (seeds 42, 7 and 1), and the AUC at every distance is averaged over the two directions and the three repetitions. Training one CNN took about one minute on the CPU (about two minutes with the consistency loss); one cross-validation fold with all CNN variants took about four minutes, and the complete set of localization experiments took about two hours.
+
+\subsection{Data Quality}
+Before training, we checked the radiomic feature table. Only 6 values in 4 features were missing (the skewness and kurtosis of regions with almost constant intensity). The IQR rule marked 382 of 14\,112 cells (2.7\%) as outliers; these were clipped, not removed, so that no lesion was lost. Clipping, normalization and SMOTE were always fitted only on the training folds.
+
+\subsection{Classic Classifiers and Nested Cross-Validation}
+Figure~\ref{fig:nested} compares the AUC obtained in the inner cross-validation (used for model selection) with the AUC on the outer test folds. For every model, the inner AUC is higher than the outer AUC. This optimistic bias is exactly why nested cross-validation is necessary: if the same data were used to choose the hyperparameters and to report the performance, the results would be too good. The decision tree shows the largest gap, which is consistent with its tendency to overfit. Table~\ref{tab:selected} shows the hyperparameters that were chosen most often. Strong regularization was preferred for logistic regression ($C=0.01$), and shallow trees (depth 3) for the decision tree, which again indicates that the small dataset favours simple models.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.78\textwidth]{figures/fig_nested_cv.jpg}
+\caption{Inner (model selection) versus outer (test) ROC-AUC of the classic classifiers in nested cross-validation (mean $\pm$ SD over the 5 outer folds).}\label{fig:nested}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{Hyperparameters selected by grid search (most frequent value over the 5 outer folds) and mean inner/outer AUC.}\label{tab:selected}
+\begin{tabular}{llcc}\toprule
+Classifier & Selected hyperparameters & Inner AUC & Outer AUC\\\midrule
+Logistic regression & $C=0.01$ (4/5 folds) & 0.728 & 0.715\\
+SVM (RBF) & $C=1$ (4/5), $\gamma=0.01$ (5/5) & 0.751 & 0.744\\
+Decision tree & depth 3 (3/5), min.\ leaf 5 (3/5) & 0.707 & 0.663\\
+Naive Bayes & smoothing $10^{-9}$ (4/5) & 0.731 & 0.727\\
+Random forest & depth 10 (2/5), min.\ leaf 5 (4/5) & 0.760 & 0.739\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparison of All Models at the Exact Location}\label{sec:comp}
+Table~\ref{tab:perf} compares all models when the exact lesion coordinate is used. Among the classic classifiers, the SVM reached the highest AUC (0.742), followed by the random forest (0.733) and naive Bayes (0.727); the decision tree was the weakest (0.669). The baseline CNN reached an AUC of 0.728, similar to the best classic models, even though it was trained from scratch on only about 400 lesions per fold. Combining the CNN with the random forest increased the AUC to 0.768, which shows that the two representations contain complementary information.
+
+The proposed shift-robust hybrid achieved the best AUC (0.795), the best accuracy (0.750), the best precision (0.468) and the best F1-score (0.562), while keeping a high recall of 0.704. It is remarkable that training on shifted points did not reduce the performance at the exact location; on the contrary, it acted as a useful regularizer. The random forest has the highest specificity (0.812) but misses almost half of the significant lesions (recall 0.530), which would be unacceptable in a clinical setting. Figure~\ref{fig:roc} shows the ROC curves and Figure~\ref{fig:cm} the confusion matrices.
+
+\begin{table}[H]\centering\small
+\caption{Performance of all models at the exact lesion location (out-of-fold predictions, threshold 0.5). The 95\% confidence interval of the AUC was obtained with a patient-level bootstrap.}\label{tab:perf}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}\toprule
+Model & Accuracy & Precision & Recall & Specificity & F1 & ROC-AUC & AUC 95\% CI\\\midrule
+Logistic regression & 0.673 & 0.375 & 0.652 & 0.679 & 0.476 & 0.708 & [0.654, 0.757]\\
+SVM (RBF) & 0.714 & 0.418 & 0.643 & 0.735 & 0.507 & 0.742 & [0.689, 0.795]\\
+Decision tree & 0.673 & 0.372 & 0.635 & 0.684 & 0.469 & 0.669 & [0.606, 0.729]\\
+Naive Bayes & 0.659 & 0.360 & 0.635 & 0.666 & 0.459 & 0.727 & [0.674, 0.776]\\
+Random forest & 0.748 & 0.455 & 0.530 & \textbf{0.812} & 0.490 & 0.733 & [0.683, 0.783]\\
+CNN (baseline) & 0.692 & 0.392 & 0.635 & 0.710 & 0.485 & 0.728 & [0.677, 0.774]\\
+CNN (shift-trained) & 0.671 & 0.382 & \textbf{0.722} & 0.656 & 0.500 & 0.738 & [0.682, 0.786]\\
+Hybrid (baseline CNN + RF) & 0.732 & 0.432 & 0.557 & 0.784 & 0.487 & 0.768 & [0.724, 0.815]\\
+\textbf{Proposed shift-robust hybrid} & \textbf{0.750} & \textbf{0.468} & 0.704 & 0.763 & \textbf{0.562} & \textbf{0.795} & [0.749, 0.838]\\\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.72\textwidth]{figures/fig_roc.jpg}
+\caption{ROC curves of all models at the exact lesion location.}\label{fig:roc}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figures/fig_confusion.jpg}
+\caption{Confusion matrices of the models (threshold 0.5; 0 = not significant, 1 = clinically significant).}\label{fig:cm}
+\end{figure}
+
+\subsection{Robustness to Localization Error}\label{sec:robust}
+Table~\ref{tab:shift} and Figure~\ref{fig:shift} report the AUC of the models under realistic, slice-aligned localization errors. Three observations stand out.
+
+\emph{First, radiomics is very fragile.} The AUC of the center-trained random forest falls from 0.760 at the exact location to 0.624 at 9~mm and 0.559 at 12~mm, close to chance level. Radiomic features summarise a 6~mm sphere around the point; once the point moves by more than the size of a typical lesion, the sphere mostly contains normal tissue.
+
+\emph{Second, the CNN degrades more gracefully.} Its AUC decreases from 0.723 to 0.647 at 12~mm. The CNN sees a 32~mm field of view, which still contains the lesion after moderate shifts, and max pooling gives it some tolerance to translations. At 9 and 12~mm the CNN is significantly better than radiomics (Table~\ref{tab:test}).
+
+\emph{Third, shift-training helps both models.} The shift-trained random forest gains up to 0.040 AUC, and the shift-trained CNN gains up to 0.037 AUC at large errors. Standard augmentation with rotations, flips and noise did not give this benefit, which confirms that the improvement comes from exposure to shifted points, not from augmentation in general. The proposed hybrid is the best model at every distance up to 9~mm and remains close to the best at 12~mm.
+
+\begin{table}[H]\centering\small
+\caption{ROC-AUC under slice-aligned localization error (mean over 3 repetitions of 5-fold cross-validation).}\label{tab:shift}
+\begin{tabular}{lccccc}\toprule
+Model & 0 mm & 3 mm & 6 mm & 9 mm & 12 mm\\\midrule
+CNN (center-trained) & 0.723 & 0.717 & 0.695 & 0.699 & 0.647\\
+CNN (standard augmentation) & 0.721 & 0.717 & 0.700 & 0.710 & 0.666\\
+CNN (shift-trained) & 0.734 & 0.734 & 0.716 & 0.724 & \textbf{0.683}\\
+Radiomics RF (center-trained) & 0.760 & 0.760 & 0.701 & 0.624 & 0.559\\
+Radiomics RF (shift-trained) & 0.779 & 0.788 & 0.725 & 0.664 & 0.597\\
+Hybrid (baseline) & 0.780 & 0.776 & 0.732 & 0.703 & 0.637\\
+\textbf{Proposed shift-robust hybrid} & \textbf{0.801} & \textbf{0.806} & \textbf{0.763} & \textbf{0.740} & 0.681\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_shift.jpg}
+\caption{ROC-AUC as a function of the slice-aligned localization error (error bars: standard deviation over the 3 repetitions).}\label{fig:shift}
+\end{figure}
+
+To check whether these differences are real, we used the paired patient-level bootstrap (Table~\ref{tab:test}). The proposed hybrid is significantly better than the conventional hybrid at every distance, including the exact location (gain $+0.022$ to $+0.044$). The improvement of the radiomics model by shift-training is significant from 6~mm on, and the improvement of the CNN from 9~mm on. The difference between shift-training and standard augmentation for the CNN points in the same direction but is not significant.
+
+\begin{table}[H]\centering\small
+\caption{Paired patient-level bootstrap tests (difference in ROC-AUC with 95\% confidence interval; slice-aligned scenario, 3 repetitions). $^{*}$: significant at $p<0.05$.}\label{tab:test}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccc}\toprule
+Comparison & 0 mm & 6 mm & 9 mm & 12 mm\\\midrule
+Proposed hybrid $-$ baseline hybrid & $+0.022^{*}$ [0.005, 0.039] & $+0.030^{*}$ [0.011, 0.050] & $+0.036^{*}$ [0.014, 0.059] & $+0.044^{*}$ [0.024, 0.064]\\
+RF shift-trained $-$ RF center-trained & $+0.020$ [$-$0.007, 0.045] & $+0.024^{*}$ [0.003, 0.044] & $+0.040^{*}$ [0.014, 0.065] & $+0.039^{*}$ [0.014, 0.065]\\
+CNN shift-trained $-$ CNN center-trained & $+0.012$ [$-$0.010, 0.031] & $+0.021$ [$-$0.001, 0.042] & $+0.025^{*}$ [0.002, 0.047] & $+0.037^{*}$ [0.013, 0.059]\\
+CNN shift-trained $-$ CNN standard augm. & $+0.014$ [$-$0.011, 0.038] & $+0.016$ [$-$0.007, 0.039] & $+0.014$ [$-$0.008, 0.037] & $+0.017$ [$-$0.009, 0.043]\\
+RF center-trained $-$ CNN center-trained & $+0.037$ [$-$0.025, 0.092] & $+0.006$ [$-$0.046, 0.059] & $-0.075^{*}$ [$-$0.120, $-$0.031] & $-0.088^{*}$ [$-$0.134, $-$0.043]\\\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Methodological Finding: 3D Shifts Bias the Evaluation}\label{sec:shortcut}
+Our first experiments used 3D random-direction shifts, the most obvious way to simulate an imprecise coordinate. In this scenario the CNN seemed to degrade strongly, as shown in Table~\ref{tab:shift3d}. At 9~mm its AUC was only 0.647, compared with 0.699 under slice-aligned shifts. Figure~\ref{fig:scenario} shows the two scenarios side by side.
+
+\begin{table}[H]\centering\small
+\caption{ROC-AUC under 3D random-direction shifts (mean over 3 repetitions).}\label{tab:shift3d}
+\begin{tabular}{lccccc}\toprule
+Model & 0 mm & 3 mm & 6 mm & 9 mm & 12 mm\\\midrule
+CNN (center-trained) & 0.723 & 0.720 & 0.679 & 0.647 & 0.626\\
+CNN (standard augmentation) & 0.721 & 0.722 & 0.672 & 0.626 & 0.628\\
+CNN (shift-trained) & 0.742 & 0.731 & 0.697 & 0.682 & 0.654\\
+Radiomics RF (center-trained) & 0.760 & 0.763 & 0.681 & 0.620 & 0.561\\
+Radiomics RF (shift-trained) & 0.768 & 0.767 & 0.722 & 0.641 & 0.575\\
+Hybrid (baseline) & 0.780 & 0.779 & 0.710 & 0.663 & 0.621\\
+\textbf{Proposed shift-robust hybrid} & \textbf{0.799} & \textbf{0.795} & \textbf{0.751} & \textbf{0.695} & \textbf{0.649}\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figures/fig_scenario.jpg}
+\caption{Effect of the simulation protocol: (a) 3D random-direction shifts, (b) slice-aligned shifts.}\label{fig:scenario}
+\end{figure}
+
+The reason lies in the geometry of MRI. The slices of a T2W series are about 3--3.6~mm apart, and the given lesion coordinates lie on an acquired slice. A 3D shift moves the sampling grid between the slices, so the resampled patch is computed by interpolation between two slices and becomes blurred. The CNN reacts to this blur, not only to the displacement of the lesion. A slice-aligned shift keeps the grid on the acquired slices and only moves the lesion within the image, which is what happens in practice.
+
+We discovered this effect through the click-quality checker (Section~\ref{sec:extra}). When trained with 3D shifts, the checker distinguished centred from shifted patches with an impressive AUC of 0.78. However, when we tested it on patches shifted only within the slice by 3~mm, its AUC dropped to about 0.51, i.e.\ chance level: it had learned to detect the interpolation blur instead of the position of the lesion. This is a typical example of shortcut learning~\cite{geirhos2020}. After retraining on slice-aligned data, its real ability to detect clicks with an error of 9~mm or more was only 0.63 (Figure~\ref{fig:checker}). Our conclusion is that robustness studies which simulate localization error in 3D should always include a slice-aligned control.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.72\textwidth]{figures/fig_checker.jpg}
+\caption{Mean ``off-centre'' score of the click-quality checker. Trained with 3D shifts, it detects interpolation blur (high scores already at 3~mm); trained with slice-aligned shifts, its real detection ability is weak.}\label{fig:checker}
+\end{figure}
+
+\subsection{Ablation Study}
+Table~\ref{tab:ablation} summarises the additional components of Section~\ref{sec:extra}. None of them improved the proposed model.
+
+\textbf{Consistency loss.} Adding the consistency term to shift-training changed the CNN's AUC by $-0.013$ to $-0.001$ (not significant). Shift-training alone already makes the predictions stable, so the extra term adds no information.
+
+\textbf{Test-time augmentation and uncertainty.} Averaging the CNN over a $3\times3$ grid of points changed the AUC by less than 0.005. We also tested whether the standard deviation of these nine predictions could warn the user about a bad click. As Figure~\ref{fig:uncert}a shows, the uncertainty does not increase with the localization error, so it cannot detect a bad click. Keeping only the 60\% most confident cases increased the AUC by only about 0.016 (Figure~\ref{fig:uncert}b).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_uncertainty.jpg}
+\caption{Uncertainty from test-time augmentation: (a) mean standard deviation per localization error, (b) AUC when only the most confident cases are kept.}\label{fig:uncert}
+\end{figure}
+
+\textbf{Location-aware stacking.} The meta-learner, which was supposed to rely more on the CNN when the click looks unreliable, was significantly \emph{worse} than simple averaging (about $-0.015$ AUC at every distance, $p<0.01$); classical stacking without location features was also worse (Figure~\ref{fig:stacking}). The learned weights show why: the meta-learner gave most of the weight to the CNN (standardised coefficient 0.91 versus 0.25 for the random forest) and almost ignored the weak off-centre score. This agrees with the ``forecast combination puzzle''~\cite{claeskens2016}: simple averaging is a strong combination rule that is hard to beat with learned weights on small data.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.72\textwidth]{figures/fig_stacking.jpg}
+\caption{Simple averaging versus learned combination (stacking) of the shift-trained models.}\label{fig:stacking}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{Ablation results under slice-aligned localization error (ROC-AUC).}\label{tab:ablation}
+\begin{tabular}{lccc}\toprule
+Variant & 0 mm & 9 mm & 12 mm\\\midrule
+CNN shift-trained & 0.734 & 0.724 & 0.683\\
+\quad + consistency loss & 0.733 & 0.712 & 0.671\\
+\quad + test-time augmentation & 0.737 & 0.723 & 0.684\\
+\quad + consistency loss + test-time augmentation & 0.734 & 0.711 & 0.670\\\midrule
+Proposed hybrid (simple averaging) & \textbf{0.801} & \textbf{0.740} & \textbf{0.681}\\
+\quad classical stacking (logistic regression) & 0.796 & 0.728 & 0.668\\
+\quad location-aware stacking & 0.786 & 0.726 & 0.666\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Explainability of the Models}
+A model that supports a medical decision should be understandable. We therefore analysed which inputs the two branches of the hybrid use.
+
+\textbf{Radiomic features.} We computed the permutation importance of every feature on the out-of-fold test data: the values of one feature are shuffled, and the decrease in ROC-AUC shows how much the model relies on it~\cite{breiman2001,fisher2019}. Figure~\ref{fig:importance} shows the twelve most important features. ADC features dominate, which agrees with clinical knowledge: clinically significant tumours restrict water diffusion and have low ADC values, and PI-RADS uses diffusion as the main criterion in the peripheral zone~\cite{weinreb2016}.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_feature_importance.jpg}
+\caption{Permutation importance of the radiomic features for the random forest (mean decrease in out-of-fold ROC-AUC).}\label{fig:importance}
+\end{figure}
+
+\textbf{CNN.} For the CNN we used occlusion sensitivity~\cite{zeiler2014}: a $6\times6$~mm square of the input is set to zero, the patch is moved over the whole image, and the drop of the predicted probability is recorded for every position. Figure~\ref{fig:occlusion} shows the resulting maps for two clinically significant lesions and one non-significant lesion, computed with the final model. In all three cases, the region that changes the prediction most lies close to the centre of the patch, where the lesion is located, which indicates that the model mainly looks at the lesion and not at unrelated structures. For the significant lesions, hiding this region lowers the predicted probability; for the non-significant lesion, the probability is already low and the map is weaker overall. Some sensitivity also appears at the image border of the first example, which is a known side effect of occluding regions near the edge of the input. Because the final model was trained on all data, these maps illustrate the behaviour of the model rather than a test result.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.88\textwidth]{figures/fig_occlusion.jpg}
+\caption{Occlusion sensitivity maps of the shift-trained CNN (red: regions whose occlusion lowers the predicted probability most).}\label{fig:occlusion}
+\end{figure}
+
+\subsection{Comparison with Previous Studies}
+Table~\ref{tab:lit} places our results among previous ProstateX studies. A direct comparison of AUC values is limited, because the challenge results were computed on the hidden challenge test set, whereas our results come from cross-validation on the labelled training cases. Our performance is in the range reported for the challenge, while our model has been explicitly tested and improved for localization errors, which previous studies did not consider.
+
+\begin{table}[H]\centering\small
+\caption{Comparison with previous ProstateX studies.}\label{tab:lit}
+\begin{tabular}{p{3.0cm}p{4.4cm}p{3.0cm}p{3.2cm}}\toprule
+Study & Method & Evaluation & Result\\\midrule
+Armato et al.~\cite{armato2018} & challenge overview, 71 methods from 32 groups & challenge test set (208 lesions) & top four methods not statistically different\\
+Liu et al.~\cite{liu2017} & XmasNet, VGG-like CNN on 3D mpMRI & challenge test set & AUC 0.84 (2nd place)\\
+\textbf{This work} & shift-robust radiomics + CNN hybrid & patient-grouped 5-fold CV, 0--12 mm errors & AUC 0.795 (0 mm), 0.740 (9 mm)\\\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================ 7 DEMO ============================
+\section{Demo Application}\label{sec:demo}
+To show how the system can be used in practice, the final models were trained on all 504 lesions and packaged in a decision support tool (\texttt{arac.py}). The tool can be used in two ways.
+
+\textbf{Command-line mode.} The user gives a patient and a point in scanner coordinates. The tool loads the T2W and ADC images, resamples a patch around the point, computes the radiomic features and the CNN prediction, and prints the CNN, radiomics and hybrid probabilities with the decision. It also shows a $3\times3$ map of CNN probabilities on a grid 3~mm around the point, which tells the user whether moving the point would change the result. Figure~\ref{fig:tool} shows an example for a clinically significant lesion: with the correct click, the hybrid probability is 0.96; when the click is moved 9~mm away from the lesion within the slice, the probability decreases to 0.72 but stays above the decision threshold, as intended by the shift-robust training.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.90\textwidth]{figures/fig_tool.jpg}
+\caption{Output of the decision support tool for lesion ProstateX-0015 with the correct click (top) and with a 9~mm in-plane click error (bottom).}\label{fig:tool}
+\end{figure}
+
+\textbf{Graphical mode.} A simple graphical user interface built with Tkinter shows the T2W images of a patient. The user selects a slice with a slider and clicks on a lesion; the result appears next to the image within a few seconds. For the ProstateX cases, the annotated lesion is marked with a dashed yellow circle, and the window opens directly on the slice of the lesion, which makes the demonstration easy. Figure~\ref{fig:gui} shows the interface after a click on lesion ProstateX-0015 (the interface language is Turkish): the panel on the right shows the clicked position in scanner coordinates, the hybrid, CNN and radiomics probabilities, the decision, the off-centre score and the $3\times3$ probability map.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figures/fig_gui.jpg}
+\caption{Graphical interface of the decision support tool after a click on lesion ProstateX-0015 (yellow circle: annotated lesion; red cross: click).}\label{fig:gui}
+\end{figure} The tool also reports the experimental off-centre score of the click-quality checker; because its detection ability is limited (AUC 0.63), it is shown only as additional information and not as a warning. The tool is intended for research and demonstration, not for clinical diagnosis.
+
+% ============================ 8 DISCUSSION ============================
+\section{Discussion}\label{sec:discussion}
+
+\textbf{Main findings.} Our results show that the usual assumption of an exact lesion coordinate hides an important weakness of prostate lesion classifiers. The radiomics model, which was the best single model at the exact location, became almost useless with a 12~mm error. This is a practical problem, because a radiologist may click near the border of a lesion, and an automatic detector may place its point at the centre of a larger region. The CNN was more tolerant thanks to its larger field of view. The proposed hybrid combines the precision of radiomics at the correct location with the tolerance of the CNN, and shift-training makes both branches more robust. Importantly, this robustness was obtained without any extra annotations and without reducing the performance at the exact location.
+
+\textbf{Why simple methods won.} Several more complex ideas did not help: a consistency loss, test-time augmentation, uncertainty-based warnings, and a learned stacking combination. All of them tried to extract additional information from the predictions, but on a dataset of 504 lesions these extra components mostly added variance. This agrees with general machine learning experience: on small datasets, simple models with a good inductive bias often generalise better than complex models~\cite{daume2017}. The large gap between inner and outer cross-validation AUC of the decision tree, and the strong regularization preferred by the grid search, point in the same direction.
+
+\textbf{Reliability of the evaluation.} The discovery that 3D shift simulation creates an interpolation artefact is, in our view, one of the most useful results of the project. Without the slice-aligned control we would have overestimated both the problem (the degradation of the CNN) and the benefit of a click-quality checker. More generally, it shows that a good result should always be questioned: a surprising success can be a shortcut~\cite{geirhos2020,degrave2021}.
+
+\textbf{Explainability.} The permutation importance showed that ADC features drive the radiomics model, and the occlusion maps suggest that the CNN focuses on the lesion region. Both results agree with radiological knowledge, which increases the trust in the models.
+
+\textbf{Limitations.} This study has several limitations. (i) All data come from one public dataset of one institution, and the results were not tested on an external dataset. (ii) Without lesion segmentations, the radiomic features were computed in a fixed 6~mm sphere instead of the real lesion contour. (iii) The CNN is small and two-dimensional so that it can be trained on a CPU; larger 3D networks or pretrained models could reach higher performance. (iv) The challenge test set has no public labels, so our results cannot be compared directly with the challenge ranking. (v) One lesion has two conflicting entries in the source annotation file. (vi) The localization error was simulated; real click errors of radiologists may have a different distribution.
+
+% ============================ 9 CONCLUSION ============================
+\section{Conclusion}\label{sec:conclusion}
+In this project we developed a complete system for classifying prostate lesions on mpMRI as clinically significant or not, and investigated a problem that is usually ignored: the error in the lesion coordinate. Using the ProstateX dataset, we compared five classic classifiers on radiomic features, tuned with nested cross-validation and a careful preprocessing pipeline, with a CNN, and showed that the two representations are complementary.
+
+As our novel method, we proposed a shift-robust hybrid model in which both the CNN and the radiomics classifier are trained on randomly shifted lesion points and their probabilities are averaged. The model reached the best performance at the exact lesion location (ROC-AUC 0.795, F1-score 0.562) and was significantly better than the conventional hybrid at every localization error between 0 and 12~mm. We further showed that simulating localization error with 3D shifts creates an interpolation artefact that exaggerates the degradation of CNNs, and that slice-aligned evaluation is needed. Finally, we built a decision support tool that lets the user click on a lesion and returns the prediction.
+
+In future work, we plan to test the approach on external multi-centre data such as PI-CAI~\cite{saha2024}, to use lesion segmentations and 3D networks, and to combine the classifier with an automatic lesion detector, whose localization errors our method is designed to tolerate.
+
+% ============================ REFERENCES ============================
+\begin{thebibliography}{99}
+\bibitem{siegel2024} R. L. Siegel, A. N. Giaquinto, and A. Jemal, ``Cancer statistics, 2024,'' \emph{CA: A Cancer Journal for Clinicians}, vol. 74, no. 1, pp. 12--49, 2024.
+\bibitem{ahmed2017} H. U. Ahmed \emph{et al.}, ``Diagnostic accuracy of multi-parametric MRI and TRUS biopsy in prostate cancer (PROMIS): a paired validating confirmatory study,'' \emph{The Lancet}, vol. 389, no. 10071, pp. 815--822, 2017.
+\bibitem{weinreb2016} J. C. Weinreb \emph{et al.}, ``PI-RADS Prostate Imaging -- Reporting and Data System: 2015, Version 2,'' \emph{European Urology}, vol. 69, no. 1, pp. 16--40, 2016.
+\bibitem{turkbey2019} B. Turkbey \emph{et al.}, ``Prostate Imaging Reporting and Data System Version 2.1: 2019 update of Prostate Imaging Reporting and Data System Version 2,'' \emph{European Urology}, vol. 76, no. 3, pp. 340--351, 2019.
+\bibitem{lambin2012} P. Lambin \emph{et al.}, ``Radiomics: Extracting more information from medical images using advanced feature analysis,'' \emph{European Journal of Cancer}, vol. 48, no. 4, pp. 441--446, 2012.
+\bibitem{gillies2016} R. J. Gillies, P. E. Kinahan, and H. Hricak, ``Radiomics: Images are more than pictures, they are data,'' \emph{Radiology}, vol. 278, no. 2, pp. 563--577, 2016.
+\bibitem{litjens2017survey} G. Litjens \emph{et al.}, ``A survey on deep learning in medical image analysis,'' \emph{Medical Image Analysis}, vol. 42, pp. 60--88, 2017.
+\bibitem{litjens2014} G. Litjens, O. Debats, J. Barentsz, N. Karssemeijer, and H. Huisman, ``Computer-aided detection of prostate cancer in MRI,'' \emph{IEEE Transactions on Medical Imaging}, vol. 33, no. 5, pp. 1083--1092, 2014.
+\bibitem{armato2018} S. G. Armato III \emph{et al.}, ``PROSTATEx Challenges for computerized classification of prostate lesions from multiparametric magnetic resonance images,'' \emph{Journal of Medical Imaging}, vol. 5, no. 4, 044501, 2018.
+\bibitem{saha2024} A. Saha \emph{et al.}, ``Artificial intelligence and radiologists in prostate cancer detection on MRI (PI-CAI): an international, paired, non-inferiority, confirmatory study,'' \emph{The Lancet Oncology}, vol. 25, no. 7, pp. 879--887, 2024.
+\bibitem{zwanenburg2019} A. Zwanenburg \emph{et al.}, ``Assessing robustness of radiomic features by image perturbation,'' \emph{Scientific Reports}, vol. 9, 614, 2019.
+\bibitem{zwanenburg2020} A. Zwanenburg \emph{et al.}, ``The Image Biomarker Standardization Initiative: standardized quantitative radiomics for high-throughput image-based phenotyping,'' \emph{Radiology}, vol. 295, no. 2, pp. 328--338, 2020.
+\bibitem{azulay2019} A. Azulay and Y. Weiss, ``Why do deep convolutional networks generalize so poorly to small image transformations?,'' \emph{Journal of Machine Learning Research}, vol. 20, no. 184, pp. 1--25, 2019.
+\bibitem{engstrom2019} L. Engstrom, B. Tran, D. Tsipras, L. Schmidt, and A. Madry, ``Exploring the landscape of spatial robustness,'' in \emph{Proc. 36th International Conference on Machine Learning (ICML)}, pp. 1802--1811, 2019.
+\bibitem{haralick1973} R. M. Haralick, K. Shanmugam, and I. Dinstein, ``Textural features for image classification,'' \emph{IEEE Transactions on Systems, Man, and Cybernetics}, vol. SMC-3, no. 6, pp. 610--621, 1973.
+\bibitem{he2009} H. He and E. A. Garcia, ``Learning from imbalanced data,'' \emph{IEEE Transactions on Knowledge and Data Engineering}, vol. 21, no. 9, pp. 1263--1284, 2009.
+\bibitem{chawla2002} N. V. Chawla, K. W. Bowyer, L. O. Hall, and W. P. Kegelmeyer, ``SMOTE: Synthetic minority over-sampling technique,'' \emph{Journal of Artificial Intelligence Research}, vol. 16, pp. 321--357, 2002.
+\bibitem{liu2017} S. Liu, H. Zheng, Y. Feng, and W. Li, ``Prostate cancer diagnosis using deep learning with 3D multiparametric MRI,'' in \emph{Proc. SPIE Medical Imaging 2017: Computer-Aided Diagnosis}, vol. 10134, 2017. arXiv:1703.04078.
+\bibitem{mehrtash2017} A. Mehrtash \emph{et al.}, ``Classification of clinical significance of MRI prostate findings using 3D convolutional neural networks,'' in \emph{Proc. SPIE Medical Imaging 2017: Computer-Aided Diagnosis}, vol. 10134, 101342A, 2017.
+\bibitem{shorten2019} C. Shorten and T. M. Khoshgoftaar, ``A survey on image data augmentation for deep learning,'' \emph{Journal of Big Data}, vol. 6, 60, 2019.
+\bibitem{geirhos2020} R. Geirhos \emph{et al.}, ``Shortcut learning in deep neural networks,'' \emph{Nature Machine Intelligence}, vol. 2, pp. 665--673, 2020.
+\bibitem{degrave2021} A. J. DeGrave, J. D. Janizek, and S.-I. Lee, ``AI for radiographic COVID-19 detection selects shortcuts over signal,'' \emph{Nature Machine Intelligence}, vol. 3, pp. 610--619, 2021.
+\bibitem{kittler1998} J. Kittler, M. Hatef, R. P. W. Duin, and J. Matas, ``On combining classifiers,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 20, no. 3, pp. 226--239, 1998.
+\bibitem{breiman1996} L. Breiman, ``Bagging predictors,'' \emph{Machine Learning}, vol. 24, no. 2, pp. 123--140, 1996.
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \emph{Machine Learning}, vol. 45, no. 1, pp. 5--32, 2001.
+\bibitem{wolpert1992} D. H. Wolpert, ``Stacked generalization,'' \emph{Neural Networks}, vol. 5, no. 2, pp. 241--259, 1992.
+\bibitem{claeskens2016} G. Claeskens, J. R. Magnus, A. L. Vasnev, and W. Wang, ``The forecast combination puzzle: A simple theoretical explanation,'' \emph{International Journal of Forecasting}, vol. 32, no. 3, pp. 754--762, 2016.
+\bibitem{atas2023bmc} P. Karadayı Ataş, ``A novel hybrid model to predict concomitant diseases for Hashimoto's thyroiditis,'' \emph{BMC Bioinformatics}, vol. 24, 2023. doi:10.1186/s12859-023-05443-5.
+\bibitem{atas2023blood} P. Karadayı Ataş, ``Enhancing early detection of blood disorders through a novel hybrid modeling approach,'' \emph{Bitlis Eren Üniversitesi Fen Bilimleri Dergisi}, vol. 12, no. 4, pp. 1261--1274, 2023. doi:10.17798/bitlisfen.1376817.
+\bibitem{atas2024allergy} P. Karadayı Ataş, ``A new hybrid classification framework in childhoods allergies with dataset slicing method,'' \emph{Düzce Üniversitesi Bilim ve Teknoloji Dergisi}, vol. 12, no. 3, pp. 1371--1388, 2024. doi:10.29130/dubited.1353771.
+\bibitem{daume2017} H. Daumé III, \emph{A Course in Machine Learning}, 2nd ed., 2017. [Online]. Available: \url{http://ciml.info}
+\bibitem{cortes1995} C. Cortes and V. Vapnik, ``Support-vector networks,'' \emph{Machine Learning}, vol. 20, no. 3, pp. 273--297, 1995.
+\bibitem{breiman1984} L. Breiman, J. H. Friedman, R. A. Olshen, and C. J. Stone, \emph{Classification and Regression Trees}. Belmont, CA: Wadsworth, 1984.
+\bibitem{ioffe2015} S. Ioffe and C. Szegedy, ``Batch normalization: Accelerating deep network training by reducing internal covariate shift,'' in \emph{Proc. 32nd International Conference on Machine Learning (ICML)}, pp. 448--456, 2015.
+\bibitem{kingma2015} D. P. Kingma and J. Ba, ``Adam: A method for stochastic optimization,'' in \emph{Proc. International Conference on Learning Representations (ICLR)}, 2015.
+\bibitem{varma2006} S. Varma and R. Simon, ``Bias in error estimation when using cross-validation for model selection,'' \emph{BMC Bioinformatics}, vol. 7, 91, 2006.
+\bibitem{fawcett2006} T. Fawcett, ``An introduction to ROC analysis,'' \emph{Pattern Recognition Letters}, vol. 27, no. 8, pp. 861--874, 2006.
+\bibitem{efron1993} B. Efron and R. J. Tibshirani, \emph{An Introduction to the Bootstrap}. New York: Chapman \& Hall, 1993.
+\bibitem{clark2013} K. Clark \emph{et al.}, ``The Cancer Imaging Archive (TCIA): Maintaining and operating a public information repository,'' \emph{Journal of Digital Imaging}, vol. 26, no. 6, pp. 1045--1057, 2013.
+\bibitem{fedorov2021} A. Fedorov \emph{et al.}, ``NCI Imaging Data Commons,'' \emph{Cancer Research}, vol. 81, no. 16, pp. 4188--4193, 2021.
+\bibitem{lowekamp2013} B. C. Lowekamp, D. T. Chen, L. Ibáñez, and D. Blezek, ``The design of SimpleITK,'' \emph{Frontiers in Neuroinformatics}, vol. 7, 45, 2013.
+\bibitem{pedregosa2011} F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{Journal of Machine Learning Research}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{lemaitre2017} G. Lemaître, F. Nogueira, and C. K. Aridas, ``Imbalanced-learn: A Python toolbox to tackle the curse of imbalanced datasets in machine learning,'' \emph{Journal of Machine Learning Research}, vol. 18, no. 17, pp. 1--5, 2017.
+\bibitem{paszke2019} A. Paszke \emph{et al.}, ``PyTorch: An imperative style, high-performance deep learning library,'' in \emph{Advances in Neural Information Processing Systems 32}, 2019.
+\bibitem{harris2020} C. R. Harris \emph{et al.}, ``Array programming with NumPy,'' \emph{Nature}, vol. 585, pp. 357--362, 2020.
+\bibitem{hunter2007} J. D. Hunter, ``Matplotlib: A 2D graphics environment,'' \emph{Computing in Science \& Engineering}, vol. 9, no. 3, pp. 90--95, 2007.
+\bibitem{fisher2019} A. Fisher, C. Rudin, and F. Dominici, ``All models are wrong, but many are useful: Learning a variable's importance by studying an entire class of prediction models simultaneously,'' \emph{Journal of Machine Learning Research}, vol. 20, no. 177, pp. 1--81, 2019.
+\bibitem{zeiler2014} M. D. Zeiler and R. Fergus, ``Visualizing and understanding convolutional networks,'' in \emph{Proc. European Conference on Computer Vision (ECCV)}, pp. 818--833, 2014.
+\end{thebibliography}
+
+% ============================ APPENDIX ============================
+\appendix
+\section{Software Structure and Reproduction}
+Table~\ref{tab:code} lists the main scripts of the project in the order in which they are run. All data paths are defined in \texttt{yollar.py} and work on Windows and macOS.
+
+\begin{table}[H]\centering\small
+\caption{Main scripts of the project.}\label{tab:code}
+\begin{tabular}{lp{9.6cm}}\toprule
+Script & Purpose\\\midrule
+\texttt{indir.py} & downloads the T2W and ADC series of ProstateX from the NCI Imaging Data Commons\\
+\texttt{donustur.py} & converts DICOM series to NIfTI\\
+\texttt{kontrol2.py} & draws the lesion coordinates on the images for visual verification\\
+\texttt{tta\_hazirla.py} & extracts lesion patches at 9 click points (3D or slice-aligned scenario)\\
+\texttt{radyomik\_cikar.py} & computes the 28 radiomic features for every click point\\
+\texttt{klasik\_modeller.py} & preprocessing pipeline, five classic classifiers, nested CV with grid search\\
+\texttt{deney.py} & localization experiments: CNN variants and radiomics, 3 seeds\\
+\texttt{nokta\_denetci.py} & click-quality checker\\
+\texttt{konum\_stacking.py} & classical and location-aware stacking\\
+\texttt{analiz.py} & metrics, ROC curves, confusion matrices, bootstrap tests, figures\\
+\texttt{egit\_final.py} & trains the final models on all data\\
+\texttt{arac.py} & decision support tool (command line and graphical interface)\\
+\texttt{ortak.py}, \texttt{yollar.py} & shared functions (data loading, CNN, features) and data paths\\\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent The complete pipeline can be reproduced with the following commands:
+\begin{verbatim}
+python indir.py
+python donustur.py
+python tta_hazirla.py            &  python tta_hazirla.py --duzlem
+python radyomik_cikar.py         &  python radyomik_cikar.py --duzlem
+python klasik_modeller.py
+python deney.py                  &  python deney.py --duzlem
+python nokta_denetci.py --duzlem
+python konum_stacking.py
+python analiz.py
+python egit_final.py
+python arac.py --hasta ProstateX-0015 --gui
+\end{verbatim}
+
+% \section*{Declaration}
+% [If required: "An AI assistant was used for coding support and language editing."]
+
+\end{document}

@@ -1,0 +1,1 @@
+﻿kaydedildi: model/nokta_denetci.pt | eşik (doğru noktaların 90. yüzdeliği): 0.615

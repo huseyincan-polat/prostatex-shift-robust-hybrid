@@ -1,0 +1,15 @@
+numpy==2.5.4
+pandas==3.0.6
+scipy==1.18.1
+scikit-learn==1.9.1
+scikit-image==0.26.0
+imbalanced-learn==0.14.2
+torch==2.15.0
+simpleitk==2.5.6
+matplotlib==3.11.2
+joblib==1.6.0
+nibabel==5.4.2
+pydicom==3.0.2
+requests==2.34.2
+tqdm==4.70.1
+idc-index==0.13.1

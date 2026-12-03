@@ -1,0 +1,18 @@
+# Python sanal ortamı ve önbellek
+prostat_env/
+.venv/
+__pycache__/
+*.pyc
+
+# MR verisi bu depoda yok (bkz. README -> Veri seti). Veri C:/prostat_proje veya ~/prostat_proje altında tutulur.
+dicom/
+dicom_veriler/
+*.nii
+*.nii.gz
+*.dcm
+
+# Paketler ve geçici dosyalar
+*.zip
+~$*
+.vscode/
+.claude/

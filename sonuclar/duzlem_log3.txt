@@ -1,0 +1,7 @@
+﻿lezyon: 504 | pozitif: 115 | tıklama mesafeleri: [0, 3, 3, 6, 6, 9, 9, 12, 12]
+seed 1 kat 1 | 171 sn | merkez AUC: cnn_merkez=0.826 cnn_tutarlilik_tta=0.812 rf_merkez=0.800
+seed 1 kat 2 | 171 sn | merkez AUC: cnn_merkez=0.658 cnn_tutarlilik_tta=0.671 rf_merkez=0.662
+seed 1 kat 3 | 172 sn | merkez AUC: cnn_merkez=0.712 cnn_tutarlilik_tta=0.761 rf_merkez=0.810
+seed 1 kat 4 | 185 sn | merkez AUC: cnn_merkez=0.710 cnn_tutarlilik_tta=0.734 rf_merkez=0.890
+seed 1 kat 5 | 215 sn | merkez AUC: cnn_merkez=0.758 cnn_tutarlilik_tta=0.807 rf_merkez=0.722
+kaydedildi: sonuclar/duzlem_deney_seed1.npz

@@ -1,0 +1,1 @@
+﻿kaydedildi: model/cnn_kaydirmali.pt, model/rf_kaydirmali.joblib, model/ayar.json

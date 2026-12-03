@@ -1,0 +1,81 @@
+﻿% 1 sayfalık proje özeti - Overleaf: New Project -> Upload Project -> rapor_overleaf.zip
+% Derleyici: pdfLaTeX
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[turkish,shorthands=:!]{babel}
+\usepackage[margin=1.5cm,top=1.2cm,bottom=1.2cm]{geometry}
+\usepackage{graphicx,booktabs,amsmath,xcolor,wrapfig,caption}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\captionsetup{font=footnotesize,labelfont=bf,skip=2pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{3pt}
+\newcommand{\bolum}[1]{\textbf{\color[rgb]{0.12,0.23,0.41}#1}\ }
+\pagestyle{empty}
+
+\begin{document}
+\begin{center}
+{\large\bfseries Lezyon Konum Hatasına Dayanıklı Prostat Kanseri Sınıflandırması (ProstateX)}\\[1pt]
+{\small\itshape Bilgisayar Mühendisliği Bitirme Projesi --- 1 Sayfalık Özet \quad|\quad [Ad Soyad, Öğrenci No, Danışman]}
+\end{center}
+\vspace{-4pt}
+
+\bolum{Amaç.} Multiparametrik MR (T2 + ADC) üzerinde işaretlenen prostat lezyonlarının klinik olarak anlamlı kanser
+olup olmadığını sınıflandırmak ve modellerin \emph{lezyon konum hatasına} (işaretleme noktasının birkaç mm kayması)
+dayanıklılığını ölçüp iyileştirmek. Gerçek kullanımda nokta radyolog veya otomatik dedektör tarafından hatalı
+verilebilir; literatürdeki çalışmaların çoğu ise koordinatı kusursuz kabul eder.
+
+\bolum{Veri ve hazırlık.} ProstateX: 327 hasta, 504 lezyon (115 klinik anlamlı). DICOM $\rightarrow$ NIfTI dönüşümü,
+koordinat doğrulama, lezyon merkezli $64\times64\times7$ kırpma ($0.5\times0.5\times3$ mm). Her lezyon için
+0, 3, 6, 9, 12 mm kaydırılmış 9 nokta üretildi: (a) 3B rastgele yön, (b) kesit hizalı (gerçekçi, düzlem içi) kayma.
+
+\bolum{Yöntemler.} 28 radyomik özellik (birinci derece istatistik + GLCM). Ön işleme: eksik veri (medyan), IQR ile
+aykırı değer kırpma, z-skor normalizasyonu, SMOTE ile sınıf dengeleme --- hepsi yalnız eğitim katında öğrenildi
+(veri sızıntısı yok). Klasik modeller: Lojistik Regresyon, SVM, Karar Ağacı, Naive Bayes, Rastgele Orman (RF);
+hiperparametreler iç içe 5 kat çapraz doğrulama + Grid Search ile seçildi. Derin öğrenme: 14 kanallı 2B CNN.
+\textbf{Önerilen yöntem:} \emph{kaydırmalı eğitim} ($\le$6 mm kaydırılmış noktalardan kırpma) hem CNN'e hem radyomik
+modele uygulanıp iki olasılığın ortalaması ile \emph{hibrit} model kuruldu. Ayrıca tutarlılık kaybı
+$\mathcal{L}=\tfrac12[\mathrm{BCE}(a)+\mathrm{BCE}(b)]+\lambda(\sigma(z_a)-\sigma(z_b))^2$ ve test anında kaydırma
+topluluğu (TTA) denendi. Değerlendirme hasta bazlı 5 kat CV ile, 3 tekrar; istatistik eşleştirilmiş hasta bazlı
+bootstrap (1000 tekrar).
+
+\begin{table}[h]\centering\footnotesize
+\caption{Kaymasız noktada kat dışı performans (eşik 0.5).}\vspace{-2pt}
+\begin{tabular}{lccccc}\toprule
+Model & Accuracy & Precision & Recall & F1 & ROC-AUC\\\midrule
+Lojistik Regresyon & 0.673 & 0.375 & 0.652 & 0.476 & 0.708\\
+SVM (RBF)          & 0.714 & 0.418 & 0.643 & 0.507 & 0.742\\
+Karar Ağacı        & 0.673 & 0.372 & 0.635 & 0.469 & 0.669\\
+Naive Bayes        & 0.659 & 0.360 & 0.635 & 0.459 & 0.727\\
+Rastgele Orman     & 0.748 & 0.455 & 0.530 & 0.490 & 0.733\\
+CNN (taban)        & 0.692 & 0.392 & 0.635 & 0.485 & 0.728\\
+Hibrit taban (CNN + RF) & 0.732 & 0.432 & 0.557 & 0.487 & 0.768\\
+\textbf{Hibrit kaydırmalı (önerilen)} & \textbf{0.750} & \textbf{0.468} & \textbf{0.704} & \textbf{0.562} & \textbf{0.795}\\
+\bottomrule\end{tabular}\vspace{-6pt}
+\end{table}
+
+\begin{wrapfigure}{r}{0.47\textwidth}\vspace{-14pt}\centering
+\includegraphics[width=0.47\textwidth]{sekiller/duzlem_kayma_grafik.png}
+\caption{Kesit hizalı kayma altında ROC-AUC (3 tekrar).}\vspace{-12pt}
+\end{wrapfigure}
+
+\bolum{Konum hatası altında.} Gerçekçi (kesit hizalı) hatada CNN görece dayanıklı (12 mm'de 0.723 $\rightarrow$
+0.647), radyomik ise kırılgan (0.760 $\rightarrow$ 0.559). Kaydırmalı eğitim radyomiği (9/12 mm: +0.040/+0.039) ve
+CNN'i (+0.025/+0.037) anlamlı olarak iyileştirdi ($p<0.05$); standart veri artırma iyileştirmedi.
+\textbf{Önerilen hibrit model her mesafede taban hibritten anlamlı derecede üstündür:} 0/6/9/12 mm'de
++0.022/+0.030/+0.036/+0.044 ($p\le0.02$). Tutarlılık kaybı ve TTA ek fayda sağlamadı.
+
+\bolum{Metodolojik bulgu.} 3B rastgele yönlü kaydırma, kesitler arası ara değerleme ile yapay bulanıklık üretip
+CNN'in bozulmasını abartıyor (9 mm'de 3B: 0.647, kesit hizalı: 0.699). Aynı yapaylık, noktanın yanlış konduğunu
+tespit etmeye çalışan ``nokta denetçisi'' modeline kısayol sağladı (AUC 0.78); kısayol kaldırılınca 0.63'e düştü.
+Kaydırma tabanlı dayanıklılık çalışmalarında kesit hizalı kontrol gereklidir.
+
+\bolum{Yazılım.} Uçtan uca Python hattı (indirme, dönüştürme, kırpma, özellik çıkarma, eğitim, analiz) ve karar
+destek aracı: kullanıcı MR kesitinde lezyona tıklar; araç hibrit olasılığı, noktanın 3 mm çevresindeki CNN olasılık
+haritasını ve deneysel nokta uzaklık puanını gösterir (komut satırı + Tkinter arayüzü).
+
+\bolum{Sonuç ve sınırlılıklar.} Kaydırmalı eğitimle kurulan hibrit model hem doğru hem hatalı konumlu noktalarda en
+iyi performansı verdi. Sınırlılıklar: tek merkezli veri, gerçek lezyon maskesi yerine 6 mm küre, küçük CNN. Araç
+araştırma amaçlıdır, klinik tanıda kullanılamaz.
+
+\end{document}

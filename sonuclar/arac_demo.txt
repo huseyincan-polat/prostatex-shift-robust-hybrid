@@ -1,0 +1,19 @@
+﻿Lezyon ProstateX-0000_f1 | gerçek etiket: klinik anlamlı
+
+--- doğru nokta ---
+Hibrit olasılık : 0.539   (CNN 0.332 | radyomik 0.746)
+Karar           : Klinik anlamlı kanser şüphesi
+Nokta uzaklık puanı (deneysel): 0.317
+Noktanın 3 mm çevresinde CNN olasılık haritası (3x3):
+ [[0.42 0.39 0.33]
+ [0.37 0.33 0.28]
+ [0.36 0.32 0.27]]
+
+--- 9 mm kaymış nokta (aynı kesit) ---
+Hibrit olasılık : 0.202   (CNN 0.212 | radyomik 0.191)
+Karar           : Düşük şüphe
+Nokta uzaklık puanı (deneysel): 0.429
+Noktanın 3 mm çevresinde CNN olasılık haritası (3x3):
+ [[0.26 0.23 0.25]
+ [0.22 0.21 0.23]
+ [0.23 0.23 0.24]]

@@ -1,0 +1,26 @@
+kat,model,ic_auc,dis_auc,clf__C,clf__gamma,clf__max_depth,clf__min_samples_leaf,clf__var_smoothing
+1,Lojistik Regresyon,0.742,0.68,10.0,,,,
+1,SVM (RBF),0.773,0.709,1.0,0.01,,,
+1,Karar Ağacı,0.708,0.612,,,7.0,5.0,
+1,Naive Bayes,0.743,0.703,,,,,1e-09
+1,Rastgele Orman,0.766,0.693,,,10.0,1.0,
+2,Lojistik Regresyon,0.705,0.77,0.01,,,,
+2,SVM (RBF),0.744,0.772,1.0,0.01,,,
+2,Karar Ağacı,0.681,0.682,,,3.0,5.0,
+2,Naive Bayes,0.723,0.77,,,,,1e-09
+2,Rastgele Orman,0.73,0.786,,,,5.0,
+3,Lojistik Regresyon,0.721,0.728,0.01,,,,
+3,SVM (RBF),0.744,0.724,0.1,0.01,,,
+3,Karar Ağacı,0.735,0.624,,,3.0,5.0,
+3,Naive Bayes,0.734,0.69,,,,,1e-09
+3,Rastgele Orman,0.787,0.711,,,10.0,5.0,
+4,Lojistik Regresyon,0.734,0.703,0.01,,,,
+4,SVM (RBF),0.75,0.755,1.0,0.01,,,
+4,Karar Ağacı,0.732,0.706,,,3.0,1.0,
+4,Naive Bayes,0.726,0.753,,,,,1e-09
+4,Rastgele Orman,0.773,0.725,,,,5.0,
+5,Lojistik Regresyon,0.736,0.696,0.01,,,,
+5,SVM (RBF),0.743,0.758,1.0,0.01,,,
+5,Karar Ağacı,0.679,0.691,,,,10.0,
+5,Naive Bayes,0.729,0.718,,,,,0.001
+5,Rastgele Orman,0.746,0.778,,,5.0,5.0,
